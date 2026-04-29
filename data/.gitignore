@@ -1,0 +1,16 @@
+# Ignore large data files – only keep scripts and small samples
+*.csv
+*.parquet
+*.h5
+*.hdf5
+*.pkl
+*.pt
+*.bin
+*.zip
+*.tar
+*.gz
+
+# Keep scripts and README
+!*.py
+!*.sh
+!README.md
