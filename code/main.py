@@ -1,22 +1,3 @@
-"""
-main.py
-=======
-End-to-end pipeline for the maritime anomaly detection project.
-
-Hypothesis H7 : LSTM-AE trained on normal AIS trajectories achieves
-                ROC-AUC > 0.79 on the DTU evaluation dataset.
-Hypothesis H8 : Per-feature SHAP explanations improve operator trust
-                without sacrificing detection performance.
-
-Usage
------
-    python main.py
-
-Edit the CONFIG section below to point to your local data files.
-"""
-
-from __future__ import annotations
-
 import json
 import os
 from pathlib import Path
@@ -25,31 +6,21 @@ import joblib
 import numpy as np
 import torch
 
-from evaluate import full_evaluation
+from evaluate import full_evaluation, get_preprocessed_dtu_dataset
 from model import LSTMAutoencoder
 from preprocessing import (
     FEATURES,
     SEQ_LEN,
-    apply_scaler,
-    build_sequences,
-    encode_circular_features,
-    load_dtu_dataset,
     run_preprocessing_pipeline,
 )
 from train import calibrate_threshold, train
 
-# ---------------------------------------------------------------------------
-# CONFIG  ← edit these paths before running
-# ---------------------------------------------------------------------------
-
-# Raw AIS CSV files from web.ais.dk (December 2021, Danish waters)
+# region Config
 AIS_CSV_PATHS: list[str] = [
-    "data/aisdk-2021-12-13.csv",  # add more weeks as needed
-    # "data/aisdk-2021-12-14.csv",
+    "C:/Users/mastm/Downloads/aisdk-2021-12/aisdk-2021-12-13.csv"  # add more weeks as needed
 ]
 
-# DTU evaluation pickle (data + datasetInfo)
-DTU_DATA_PKL = "data/data_AIS_Custom_20211213_20211213_" "0_600_43200_120.pkl"
+DTU_DATA_PKL = "C:/Users/mastm/Downloads/DS Validation Data/data_AIS_Custom_13122021_13122021_CarFisHigMilPasPleSaiTan_600_43200_120.pkl"
 
 # Output directories
 MODEL_DIR = "models"
@@ -81,6 +52,8 @@ TRAIN_KWARGS = dict(
 
 THRESHOLD_METHOD = "mahalanobis"  # or "percentile"
 
+# endregion
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -111,9 +84,7 @@ def _save_results(results: dict, path: str) -> None:
     print(f"Results saved → {path}")
 
 
-# ---------------------------------------------------------------------------
-# Main pipeline
-# ---------------------------------------------------------------------------
+# region Main
 
 
 def main() -> None:
@@ -121,27 +92,14 @@ def main() -> None:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"Device: {device}\n")
 
-    # ------------------------------------------------------------------ #
-    # 1.  Preprocess AIS training data                                    #
-    # ------------------------------------------------------------------ #
-    print("=" * 60)
-    print("STEP 1  Preprocessing AIS training data")
-    print("=" * 60)
-
+    print("Preprocessing AIS training data")
     X_train, masks_train, _, scaler = run_preprocessing_pipeline(
         AIS_CSV_PATHS,
-        scaler_path=SCALER_PATH,
-        seq_len=SEQ_LEN,
     )
+    joblib.dump(scaler, SCALER_PATH)
     print(f"Training sequences: {X_train.shape}\n")
 
-    # ------------------------------------------------------------------ #
-    # 2.  Train LSTM Autoencoder                                          #
-    # ------------------------------------------------------------------ #
-    print("=" * 60)
-    print("STEP 2  Training LSTM Autoencoder")
-    print("=" * 60)
-
+    print("Training LSTM Autoencoder")
     model = LSTMAutoencoder(**HP)
     print(model, "\n")
 
@@ -152,13 +110,7 @@ def main() -> None:
     with open(history_path, "w") as f:
         json.dump(history, f, indent=2)
 
-    # ------------------------------------------------------------------ #
-    # 3.  Calibrate anomaly threshold on held-out normal data             #
-    # ------------------------------------------------------------------ #
-    print("\n" + "=" * 60)
-    print("STEP 3  Threshold calibration")
-    print("=" * 60)
-
+    print("Threshold calibration")
     threshold, normal_scores = calibrate_threshold(
         model,
         X_train,
@@ -167,33 +119,13 @@ def main() -> None:
         device=device,
     )
 
-    # ------------------------------------------------------------------ #
-    # 4.  Load & preprocess DTU evaluation dataset                        #
-    # ------------------------------------------------------------------ #
-    print("\n" + "=" * 60)
-    print("STEP 4  Loading DTU evaluation dataset")
-    print("=" * 60)
-
-    X_dtu_raw, masks_dtu, y_true = load_dtu_dataset(DTU_DATA_PKL)
-    print(f"DTU dataset: {X_dtu_raw.shape}  |  anomalies: {y_true.sum()}/{len(y_true)}")
-
-    # Normalise DTU data with the TRAINING scaler (no re-fitting!)
-    import pandas as pd
-
-    df_dtu = pd.DataFrame(
-        X_dtu_raw.reshape(-1, HP["input_dim"]),
-        columns=FEATURES,
+    # Evaluate
+    print("Loading DTU evaluation dataset")
+    X_dtu, masks_dtu, y_true = get_preprocessed_dtu_dataset(
+        pkl_path=DTU_DATA_PKL, scaler=scaler
     )
-    df_dtu = apply_scaler(df_dtu, scaler)
-    X_dtu = df_dtu.values.reshape(X_dtu_raw.shape).astype(np.float32)
 
-    # ------------------------------------------------------------------ #
-    # 5.  Evaluate – Hypothesis H7                                        #
-    # ------------------------------------------------------------------ #
-    print("\n" + "=" * 60)
-    print("STEP 5  Evaluation (H7: ROC-AUC > 0.79)")
-    print("=" * 60)
-
+    print("Evaluation (H7: ROC-AUC > 0.79)")
     results = full_evaluation(
         model,
         X_dtu,
@@ -205,15 +137,12 @@ def main() -> None:
     )
     _save_results(results, os.path.join(RESULTS_DIR, "h7_results.json"))
 
-    # ------------------------------------------------------------------ #
-    # 6.  Per-feature errors for H8 (SHAP input)                         #
-    # ------------------------------------------------------------------ #
-    print("\n" + "=" * 60)
-    print("STEP 6  Per-feature reconstruction errors (H8 prep)")
-    print("=" * 60)
+    # Per-feature errors for H8 (SHAP input)
+
+    print("Per-feature reconstruction errors (H8 prep)")
 
     feat_errors = results["feature_errors"]
-    print("  Mean reconstruction error per feature (anomalous trajectories):")
+    print("Mean reconstruction error per feature (anomalous trajectories):")
     anomaly_idx = np.where(y_true == 1)[0]
     for name, errs in feat_errors.items():
         mean_normal = errs[y_true == 0].mean()
@@ -226,23 +155,23 @@ def main() -> None:
         np.stack(list(feat_errors.values()), axis=1),
     )
 
-    # ------------------------------------------------------------------ #
-    # 7.  Summary                                                         #
-    # ------------------------------------------------------------------ #
-    print("\n" + "=" * 60)
+    # Summary                                                         #
+    print("\n")
     print("SUMMARY")
-    print("=" * 60)
+
     print(
-        f"  ROC-AUC : {results['roc_auc']:.4f}  "
+        f"ROC-AUC: {results['roc_auc']:.4f}  "
         f"({'BEATS' if results['beats_baseline'] else 'MISSES'} baseline 0.79)"
     )
-    print(f"  PR-AUC  : {results['pr_auc']:.4f}")
-    print(f"  F1      : {results['f1']:.4f}  " f"(at threshold {threshold:.5f})")
+    print(f"PR-AUC: {results['pr_auc']:.4f}")
+    print(f"F1: {results['f1']:.4f}  " f"(at threshold {threshold:.5f})")
     print(
-        f"  Best-F1 : {results['best_f1']:.4f}  "
+        f"Best-F1: {results['best_f1']:.4f}  "
         f"(at threshold {results['best_f1_threshold']:.5f})"
     )
 
 
 if __name__ == "__main__":
     main()
+
+# endregion

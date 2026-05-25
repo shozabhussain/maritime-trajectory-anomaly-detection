@@ -1,27 +1,7 @@
-"""
-evaluate.py
-===========
-Evaluation of the LSTM Autoencoder on the DTU labelled dataset.
-
-Primary metric : ROC-AUC (Hypothesis H7 target: > 0.79)
-Secondary      : PR-AUC, F1, Precision, Recall at threshold
-Baseline       : Olesen et al. (2023) ROC-AUC = 0.79
-
-Note on class imbalance
------------------------
-The DTU dataset contains 521 trajectories of which only 25 (4.8 %) are
-anomalous (ratio 1:19).  Accuracy is therefore meaningless and is NOT
-reported.  All metrics are threshold-independent where possible (AUC) or
-explicitly computed at the calibrated threshold.
-
-References
-----------
-Olesen et al. (2023) JMSE 11(11), 2085  – baseline and evaluation protocol
-"""
-
-from __future__ import annotations
-
+import pickle
 import numpy as np
+import pandas as pd
+from sklearn.preprocessing import MinMaxScaler
 import torch
 from sklearn.metrics import (
     average_precision_score,
@@ -35,14 +15,73 @@ from sklearn.metrics import (
 )
 
 from model import LSTMAutoencoder
+from preprocessing import FEATURES, apply_scaler, pad_or_truncate
+
+BASELINE_AUC = 0.79
 
 
-BASELINE_AUC = 0.79   # Olesen et al. (2023)
+# region DTU preprocessing
 
 
-# ---------------------------------------------------------------------------
-# Score computation
-# ---------------------------------------------------------------------------
+def get_preprocessed_dtu_dataset(
+    pkl_path: str, scaler: MinMaxScaler
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    # The file stores N trajectories as N sequentially pickled dicts.
+    # A single pickle.load() only returns the first one; loop until EOFError.
+    tracks = []
+    with open(pkl_path, "rb") as f:
+        while True:
+            try:
+                tracks.append(pickle.load(f))
+            except EOFError:
+                break
+
+    info_path = pkl_path.replace("data_", "datasetInfo_")
+    with open(info_path, "rb") as f:
+        info = pickle.load(f)
+
+    outlier_labels = info["outlierLabels"]  # ndarray (N,) int32
+
+    trajectories, labels = [], []
+    for i, track in enumerate(tracks):
+        lat = np.array(track["lat"], dtype=np.float32)
+        lon = np.array(track["lon"], dtype=np.float32)
+        sog = np.array(track["speed"], dtype=np.float32)
+        cog_raw = np.array(track["course"], dtype=np.float32)
+
+        cog_sin = np.sin(np.deg2rad(cog_raw))
+        cog_cos = np.cos(np.deg2rad(cog_raw))
+        # Heading not in DTU data – use COG as fallback
+        heading_sin = cog_sin.copy()
+        heading_cos = cog_cos.copy()
+
+        seq = np.stack(
+            [lat, lon, sog, cog_sin, cog_cos, heading_sin, heading_cos], axis=1
+        )
+        seq = np.nan_to_num(seq, nan=0.0)
+        trajectories.append(seq)
+        labels.append(int(outlier_labels[i]))
+
+    seqs, masks = zip(*[pad_or_truncate(s) for s in trajectories])
+
+    X_dtu_raw = np.stack(seqs)
+    masks_dtu = np.stack(masks)
+    y_true = np.array(labels, dtype=np.int64)
+
+    print(f"DTU dataset: {X_dtu_raw.shape}  |  anomalies: {y_true.sum()}/{len(y_true)}")
+
+    df_dtu = pd.DataFrame(
+        X_dtu_raw.reshape(-1, len(FEATURES)),
+        columns=FEATURES,
+    )
+    df_dtu = apply_scaler(df_dtu, scaler)
+    X_dtu = df_dtu.values.reshape(X_dtu_raw.shape).astype(np.float32)
+
+    return X_dtu, masks_dtu, y_true
+
+
+# region Score computation
+
 
 def compute_scores(
     model: LSTMAutoencoder,
@@ -50,15 +89,8 @@ def compute_scores(
     masks: np.ndarray,
     device: str = "cpu",
 ) -> np.ndarray:
-    """
-    Compute per-trajectory anomaly scores for an arbitrary split.
-
-    Returns
-    -------
-    scores : (N,) float32 reconstruction error (higher = more anomalous)
-    """
     model.eval()
-    X_t = torch.tensor(X,     dtype=torch.float32).to(device)
+    X_t = torch.tensor(X, dtype=torch.float32).to(device)
     M_t = torch.tensor(masks, dtype=torch.bool).to(device)
     with torch.no_grad():
         scores = model.anomaly_score(X_t, M_t).cpu().numpy()
@@ -72,15 +104,8 @@ def compute_feature_errors(
     feature_names: list[str] | None = None,
     device: str = "cpu",
 ) -> dict[str, np.ndarray]:
-    """
-    Per-feature reconstruction error – used as input to SHAP for H8.
-
-    Returns
-    -------
-    dict mapping feature name → (N,) array of mean squared errors
-    """
     model.eval()
-    X_t = torch.tensor(X,     dtype=torch.float32).to(device)
+    X_t = torch.tensor(X, dtype=torch.float32).to(device)
     M_t = torch.tensor(masks, dtype=torch.bool).to(device)
     with torch.no_grad():
         errs = model.feature_reconstruction_error(X_t, M_t).cpu().numpy()
@@ -91,9 +116,10 @@ def compute_feature_errors(
     return {name: errs[:, i] for i, name in enumerate(feature_names)}
 
 
-# ---------------------------------------------------------------------------
-# Metrics
-# ---------------------------------------------------------------------------
+# endregion
+
+# region Evaluate
+
 
 def evaluate(
     scores: np.ndarray,
@@ -101,46 +127,32 @@ def evaluate(
     threshold: float,
     verbose: bool = True,
 ) -> dict:
-    """
-    Compute a full set of evaluation metrics.
-
-    Parameters
-    ----------
-    scores    : (N,) continuous anomaly scores
-    y_true    : (N,) int – 0 = normal, 1 = anomaly
-    threshold : decision boundary; score > threshold → predicted anomaly
-    verbose   : print a formatted summary
-
-    Returns
-    -------
-    dict with keys:
-        roc_auc, pr_auc, f1, precision, recall,
-        tp, fp, tn, fn, threshold, n_anomalies, n_normal,
-        beats_baseline (bool)
-    """
     y_pred = (scores > threshold).astype(int)
 
     roc_auc = roc_auc_score(y_true, scores)
-    pr_auc  = average_precision_score(y_true, scores)
+    pr_auc = average_precision_score(y_true, scores)
 
     # Handle edge case: no positives predicted
-    f1  = f1_score(y_true, y_pred, zero_division=0)
+    f1 = f1_score(y_true, y_pred, zero_division=0)
     pre = precision_score(y_true, y_pred, zero_division=0)
     rec = recall_score(y_true, y_pred, zero_division=0)
 
     tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
 
     results = dict(
-        roc_auc       = roc_auc,
-        pr_auc        = pr_auc,
-        f1            = f1,
-        precision     = pre,
-        recall        = rec,
-        tp=int(tp), fp=int(fp), tn=int(tn), fn=int(fn),
-        threshold     = threshold,
-        n_anomalies   = int(y_true.sum()),
-        n_normal      = int((1 - y_true).sum()),
-        beats_baseline= roc_auc > BASELINE_AUC,
+        roc_auc=roc_auc,
+        pr_auc=pr_auc,
+        f1=f1,
+        precision=pre,
+        recall=rec,
+        tp=int(tp),
+        fp=int(fp),
+        tn=int(tn),
+        fn=int(fn),
+        threshold=threshold,
+        n_anomalies=int(y_true.sum()),
+        n_normal=int((1 - y_true).sum()),
+        beats_baseline=roc_auc > BASELINE_AUC,
     )
 
     if verbose:
@@ -154,18 +166,18 @@ def _print_results(r: dict) -> None:
     print(f"\n{sep}")
     print(f"  Evaluation on DTU dataset (N={r['n_normal']+r['n_anomalies']})")
     print(sep)
-    print(f"  ROC-AUC  : {r['roc_auc']:.4f}   "
-          f"{'✓ beats baseline (0.79)' if r['beats_baseline'] else '✗ below baseline (0.79)'}")
-    print(f"  PR-AUC   : {r['pr_auc']:.4f}")
-    print(f"  F1       : {r['f1']:.4f}   "
-          f"Precision: {r['precision']:.4f}   Recall: {r['recall']:.4f}")
-    print(f"  TP={r['tp']}  FP={r['fp']}  TN={r['tn']}  FN={r['fn']}")
+    print(f"ROC-AUC: {r['roc_auc']:.4f}. Beats baseline? {r['beats_baseline']}")
+    print(f"PR-AUC: {r['pr_auc']:.4f}")
+    print(f"F1: {r['f1']:.4f}")
+    print(f"Precision: {r['precision']:.4f}   Recall: {r['recall']:.4f}")
+    print(f"TP={r['tp']}  FP={r['fp']}  TN={r['tn']}  FN={r['fn']}")
     print(sep)
 
 
-# ---------------------------------------------------------------------------
-# Curve data (for plots / paper figures)
-# ---------------------------------------------------------------------------
+# endregion
+
+# region Plots
+
 
 def roc_curve_data(
     scores: np.ndarray,
@@ -189,22 +201,18 @@ def find_best_f1_threshold(
     scores: np.ndarray,
     y_true: np.ndarray,
 ) -> tuple[float, float]:
-    """
-    Scan thresholds and return the one maximising F1.
-    Useful for reporting the upper-bound performance independently of the
-    calibrated threshold.
-    """
     precision, recall, thresholds = precision_recall_curve(y_true, scores)
     # Avoid division by zero
     denom = precision + recall
-    f1s   = np.where(denom > 0, 2 * precision * recall / denom, 0.0)
-    best  = np.argmax(f1s[:-1])          # last element has no threshold
+    f1s = np.where(denom > 0, 2 * precision * recall / denom, 0.0)
+    best = np.argmax(f1s[:-1])  # last element has no threshold
     return float(thresholds[best]), float(f1s[best])
 
 
-# ---------------------------------------------------------------------------
-# Convenience: full evaluation pipeline
-# ---------------------------------------------------------------------------
+# endregion
+
+# region Full pipeline
+
 
 def full_evaluation(
     model: LSTMAutoencoder,
@@ -215,26 +223,18 @@ def full_evaluation(
     feature_names: list[str] | None = None,
     device: str = "cpu",
 ) -> dict:
-    """
-    One-call evaluation:
-        1. Compute scores
-        2. Evaluate all metrics
-        3. Find best-F1 threshold
-        4. Return everything including per-feature errors
-
-    Returns a results dict with an additional key 'feature_errors'.
-    """
     scores = compute_scores(model, X_dtu, masks_dtu, device=device)
     results = evaluate(scores, y_true, threshold)
 
     best_thr, best_f1 = find_best_f1_threshold(scores, y_true)
     print(f"  Best-F1 threshold: {best_thr:.5f}  →  F1={best_f1:.4f}")
 
-    feat_errs = compute_feature_errors(
-        model, X_dtu, masks_dtu, feature_names, device
-    )
-    results["scores"]         = scores
+    feat_errs = compute_feature_errors(model, X_dtu, masks_dtu, feature_names, device)
+    results["scores"] = scores
     results["feature_errors"] = feat_errs
     results["best_f1_threshold"] = best_thr
-    results["best_f1"]           = best_f1
+    results["best_f1"] = best_f1
     return results
+
+
+# endregion
