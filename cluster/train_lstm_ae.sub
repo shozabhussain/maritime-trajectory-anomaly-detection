@@ -1,0 +1,33 @@
+# ===========================================================================
+# HTCondor Submit File — Maritime Anomaly Detection (LSTM Autoencoder)
+# SIC Cluster, Universität des Saarlandes
+#
+# Submit:  condor_submit train_lstm_ae.sub
+# Status:  condor_q
+# Errors:  condor_q -hold <jobid>
+# ===========================================================================
+
+universe     = docker
+docker_image = pytorch/pytorch:2.2.0-cuda12.1-cudnn8-runtime
+
+executable   = /home/$(USER)/data-science/cluster/run_training.sh
+
+output       = /home/$(USER)/data-science/cluster/logs/train.$(ClusterId).$(ProcId).out
+error        = /home/$(USER)/data-science/cluster/logs/train.$(ClusterId).$(ProcId).err
+log          = /home/$(USER)/data-science/cluster/logs/train.$(ClusterId).log
+
+# ---------------------------------------------------------------------------
+# Hardware requirements
+# Adjust request_memory if job goes into hold with "over memory limit"
+# ---------------------------------------------------------------------------
+request_GPUs   = 1
+request_CPUs   = 4
+request_memory = 48G
+
+# ---------------------------------------------------------------------------
+# Mount /home into the container so all data/code is accessible
+# ---------------------------------------------------------------------------
+requirements          = UidDomain == "cs.uni-saarland.de"
++WantGPUHomeMounted   = true
+
+queue 1

@@ -1,3 +1,4 @@
+import argparse
 import json
 import os
 from pathlib import Path
@@ -16,51 +17,64 @@ from preprocessing import (
 from train import calibrate_threshold, train
 
 # region Config
-AIS_CSV_PATHS: list[str] = [
-    "C:/Users/mastm/Downloads/aisdk-2021-12/aisdk-2021-12-13.csv"  # add more weeks as needed
+
+DEFAULT_AIS_CSV_PATHS: list[str] = [
+    "C:/Users/mastm/Downloads/aisdk-2021-12/aisdk-2021-12-13.csv"
 ]
 
-DTU_DATA_PKL = "C:/Users/mastm/Downloads/DS Validation Data/data_AIS_Custom_13122021_13122021_CarFisHigMilPasPleSaiTan_600_43200_120.pkl"
+DEFAULT_DTU_DATA_PKL = (
+    "C:/Users/mastm/Downloads/DS Validation Data/"
+    "data_AIS_Custom_13122021_13122021_CarFisHigMilPasPleSaiTan_600_99999999_0.pkl"
+)
 
-# Output directories
 MODEL_DIR = "models"
 RESULTS_DIR = "results"
-SCALER_PATH = os.path.join(MODEL_DIR, "scaler.pkl")
-
-# ---------------------------------------------------------------------------
-# Hyperparameters
-# ---------------------------------------------------------------------------
-
-HP = dict(
-    input_dim=len(FEATURES),  # 7 features after circular encoding
-    hidden_dim=64,
-    latent_dim=32,
-    seq_len=SEQ_LEN,  # 150 steps × 2 min = 5 h
-    num_layers=2,
-    dropout=0.2,
-)
-
-TRAIN_KWARGS = dict(
-    epochs=100,
-    batch_size=64,
-    lr=1e-3,
-    weight_decay=1e-5,
-    val_split=0.1,
-    patience=10,
-    checkpoint_dir=MODEL_DIR,
-)
-
-THRESHOLD_METHOD = "mahalanobis"  # or "percentile"
+SCALER_PATH: str = os.path.join(MODEL_DIR, "scaler.pkl")
 
 # endregion
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+
+# region Helpers
 
 
-def _setup_dirs() -> None:
-    for d in [MODEL_DIR, RESULTS_DIR, "data"]:
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Maritime Anomaly Detection — LSTM Autoencoder Pipeline"
+    )
+
+    # Paths
+    ais_group = parser.add_mutually_exclusive_group()
+    ais_group.add_argument(
+        "--ais_dir",
+        default=None,
+        metavar="DIR",
+    )
+    parser.add_argument(
+        "--dtu_pkl",
+        default=DEFAULT_DTU_DATA_PKL,
+        metavar="PATH",
+    )
+
+    # Hyperparameters
+    parser.add_argument("--hidden_dim", type=int, default=64, metavar="N")
+    parser.add_argument("--latent_dim", type=int, default=32, metavar="N")
+    parser.add_argument("--num_layers", type=int, default=2, metavar="N")
+    parser.add_argument("--dropout", type=float, default=0.2, metavar="F")
+    parser.add_argument("--epochs", type=int, default=100, metavar="N")
+    parser.add_argument("--batch_size", type=int, default=64, metavar="N")
+    parser.add_argument("--lr", type=float, default=1e-3, metavar="F")
+    parser.add_argument("--patience", type=int, default=10, metavar="N")
+    parser.add_argument(
+        "--threshold_method",
+        default="mahalanobis",
+        choices=["mahalanobis", "percentile"],
+    )
+
+    return parser.parse_args()
+
+
+def _setup_dirs(*dirs: str) -> None:
+    for d in dirs:
         Path(d).mkdir(parents=True, exist_ok=True)
 
 
@@ -84,11 +98,52 @@ def _save_results(results: dict, path: str) -> None:
     print(f"Results saved → {path}")
 
 
+# endregion
+
+# region Resolve CLI args
+
+args = parse_args()
+
+if args.ais_dir is not None:
+    _ais_dir = Path(args.ais_dir)
+    if not _ais_dir.is_dir():
+        raise FileNotFoundError(f"--ais_dir does not exist: {_ais_dir}")
+    AIS_CSV_PATHS: list[str] = sorted(str(p) for p in _ais_dir.glob("*.csv"))
+    if not AIS_CSV_PATHS:
+        raise FileNotFoundError(f"No *.csv files found in {_ais_dir}")
+    print(f"[config] Found {len(AIS_CSV_PATHS)} CSV file(s) in {_ais_dir}")
+else:
+    AIS_CSV_PATHS = DEFAULT_AIS_CSV_PATHS
+
+DTU_DATA_PKL: str = args.dtu_pkl
+THRESHOLD_METHOD: str = args.threshold_method
+
+HP = dict(
+    input_dim=len(FEATURES),  # 7 features after circular encoding
+    hidden_dim=args.hidden_dim,
+    latent_dim=args.latent_dim,
+    seq_len=SEQ_LEN,  # 150 steps × 2 min = 5 h
+    num_layers=args.num_layers,
+    dropout=args.dropout,
+)
+
+TRAIN_KWARGS = dict(
+    epochs=args.epochs,
+    batch_size=args.batch_size,
+    lr=args.lr,
+    weight_decay=1e-5,
+    val_split=0.1,
+    patience=args.patience,
+    checkpoint_dir=MODEL_DIR,
+)
+
+# endregion
+
 # region Main
 
 
 def main() -> None:
-    _setup_dirs()
+    _setup_dirs(MODEL_DIR, RESULTS_DIR)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"Device: {device}\n")
 
@@ -155,16 +210,14 @@ def main() -> None:
         np.stack(list(feat_errors.values()), axis=1),
     )
 
-    # Summary                                                         #
-    print("\n")
-    print("SUMMARY")
-
+    # Summary
+    print("\nSUMMARY")
     print(
         f"ROC-AUC: {results['roc_auc']:.4f}  "
         f"({'BEATS' if results['beats_baseline'] else 'MISSES'} baseline 0.79)"
     )
     print(f"PR-AUC: {results['pr_auc']:.4f}")
-    print(f"F1: {results['f1']:.4f}  " f"(at threshold {threshold:.5f})")
+    print(f"F1: {results['f1']:.4f}  (at threshold {threshold:.5f})")
     print(
         f"Best-F1: {results['best_f1']:.4f}  "
         f"(at threshold {results['best_f1_threshold']:.5f})"
