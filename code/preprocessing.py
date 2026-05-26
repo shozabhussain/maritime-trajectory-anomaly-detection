@@ -12,11 +12,15 @@ MAX_SOG_KN = 38.9  # ~ 20 m/s
 MIN_SOG_KN = 0.5  # below this vessel is effectively stationary
 GAP_THRESHOLD_MIN = 15
 MIN_TRAJ_LEN_MIN = 10
-MAX_TRAJ_LEN_HOURS = 120
+MAX_TRAJ_LEN_HOURS = 12
 
 # Fixed sequence length fed to the model (steps × features).
 # At 2-min resampling: 150 steps ≈ 5 h, covering the DTU dataset median.
 SEQ_LEN = 150
+
+# Sliding window stride for training sequences (50% overlap → more training samples).
+# pad_or_truncate is still used for DTU evaluation (1 sequence per trajectory).
+STRIDE = SEQ_LEN // 2  # 75 steps = 2.5 h
 
 FEATURES = ["lat", "lon", "sog", "cog_sin", "cog_cos", "heading_sin", "heading_cos"]
 
@@ -81,7 +85,7 @@ def remove_noise_and_invalid_rows(df: pd.DataFrame) -> pd.DataFrame:
     df = df[df["heading"].between(0.0, 360.0) | (df["heading"] == 511)].copy()
     df["heading"] = df["heading"].replace(511, np.nan)
 
-    df = df.dropna()
+    df = df.dropna(subset=["lat", "lon", "sog", "cog"])
     df.drop_duplicates(subset=["mmsi", "timestamp"], inplace=True)
 
     return df
@@ -207,16 +211,25 @@ def pad_or_truncate(seq: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 def build_sequences(
     df: pd.DataFrame,
 ) -> tuple[np.ndarray, np.ndarray, list[str]]:
-    seqs = []
-    masks = []
-    ids = []
+    seqs, masks, ids = [], [], []
 
     for traj_uid, group in df.groupby("traj_uid"):
         seq = group[FEATURES].values.astype(np.float32)
-        s, m = pad_or_truncate(seq)
-        seqs.append(s)
-        masks.append(m)
-        ids.append(traj_uid)
+        T = len(seq)
+
+        if T < SEQ_LEN:
+            # Too short for a full window — pad and keep as single sequence
+            s, m = pad_or_truncate(seq)
+            seqs.append(s)
+            masks.append(m)
+            ids.append(traj_uid)
+        else:
+            # Sliding window: extract all full windows of length SEQ_LEN
+            for start in range(0, T - SEQ_LEN + 1, STRIDE):
+                seqs.append(seq[start : start + SEQ_LEN])
+                masks.append(np.ones(SEQ_LEN, dtype=bool))
+                ids.append(f"{traj_uid}@{start}")
+
     return np.stack(seqs), np.stack(masks), ids
 
 
