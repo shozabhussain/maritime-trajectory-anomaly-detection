@@ -1,6 +1,5 @@
 import pickle
 import numpy as np
-import pandas as pd
 from sklearn.preprocessing import MinMaxScaler
 import torch
 from sklearn.metrics import (
@@ -15,7 +14,7 @@ from sklearn.metrics import (
 )
 
 from model import LSTMAE
-from preprocessing import FEATURES, pad_or_truncate, EARTH_RADIUS_M, REF_LAT, REF_LON
+from preprocessing import FEATURES, pad_or_truncate
 
 BASELINE_AUC = 0.79
 
@@ -49,21 +48,10 @@ def get_preprocessed_dtu_dataset(
         sog = np.array(track["speed"], dtype=np.float32)
         cog_raw = np.array(track["course"], dtype=np.float32)
 
-        ref_lat_rad = np.deg2rad(REF_LAT)
-        x = (
-            (np.deg2rad(lon) - np.deg2rad(REF_LON))
-            * np.cos(ref_lat_rad)
-            * EARTH_RADIUS_M
-        )
-        y = (np.deg2rad(lat) - np.deg2rad(REF_LAT)) * EARTH_RADIUS_M
-
         cog_sin = np.sin(np.deg2rad(cog_raw))
         cog_cos = np.cos(np.deg2rad(cog_raw))
-        # Heading not in DTU data – use COG as fallback
-        heading_sin = cog_sin.copy()
-        heading_cos = cog_cos.copy()
 
-        seq = np.stack([x, y, sog, cog_sin, cog_cos, heading_sin, heading_cos], axis=1)
+        seq = np.stack([lat, lon, sog, cog_sin, cog_cos], axis=1)
         seq = np.nan_to_num(seq, nan=0.0)
         trajectories.append(seq)
         labels.append(int(outlier_labels[i]))

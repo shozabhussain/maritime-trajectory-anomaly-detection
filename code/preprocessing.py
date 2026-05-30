@@ -6,12 +6,8 @@ from sklearn.preprocessing import MinMaxScaler
 # region Constants
 
 ROI = dict(lat_min=54.5, lat_max=56.0, lon_min=13.0, lon_max=16.0)
-EARTH_RADIUS_M = 6_371_000.0
-REF_LAT = (ROI["lat_min"] + ROI["lat_max"]) / 2
-REF_LON = (ROI["lon_min"] + ROI["lon_max"]) / 2
 
 RESAMPLE_FREQ = "2min"
-PASSIVE_NAV_STATUS = {"At anchor", "Moored"}
 MAX_SOG_KN = 38.9  # ~ 20 m/s
 MIN_SOG_KN = 0.5  # below this vessel is effectively stationary
 GAP_THRESHOLD_MIN = 15
@@ -25,7 +21,7 @@ SEQ_LEN = 150
 # Sliding window stride for training sequences
 STRIDE = SEQ_LEN // 2
 
-FEATURES = ["x", "y", "sog", "cog_sin", "cog_cos", "heading_sin", "heading_cos"]
+FEATURES = ["lat", "lon", "sog", "cog_sin", "cog_cos"]
 
 # endregion
 
@@ -41,7 +37,6 @@ def load_ais_csv(path: str) -> pd.DataFrame:
             "Longitude": "lon",
             "SOG": "sog",
             "COG": "cog",
-            "Heading": "heading",
             "Navigational status": "nav_status",
         },
         inplace=True,
@@ -54,7 +49,6 @@ def load_ais_csv(path: str) -> pd.DataFrame:
         "lon",
         "sog",
         "cog",
-        "heading",
         "nav_status",
     ]
     return df[keep_cols]
@@ -69,6 +63,11 @@ def load_multiple_csvs(paths: list[str]) -> pd.DataFrame:
 # region Filtering
 
 
+def filter_vessel_speed(df: pd.DataFrame) -> pd.DataFrame:
+    df = df[df["sog"] >= MIN_SOG_KN]
+    return df
+
+
 def filter_region(df: pd.DataFrame) -> pd.DataFrame:
     return df[
         df["lat"].between(ROI["lat_min"], ROI["lat_max"])
@@ -76,17 +75,9 @@ def filter_region(df: pd.DataFrame) -> pd.DataFrame:
     ]
 
 
-def remove_stationary_vessels(df: pd.DataFrame) -> pd.DataFrame:
-    df = df[~df["nav_status"].isin(PASSIVE_NAV_STATUS)]
-    df = df[df["sog"] >= MIN_SOG_KN]
-    return df
-
-
 def remove_noise_and_invalid_rows(df: pd.DataFrame) -> pd.DataFrame:
     df = df[df["sog"] <= MAX_SOG_KN]
     df = df[df["cog"].between(0.0, 360.0)]
-    df = df[df["heading"].between(0.0, 360.0) | (df["heading"] == 511)].copy()
-    df["heading"] = df["heading"].replace(511, np.nan)
 
     df = df.dropna(subset=["lat", "lon", "sog", "cog"])
     df.drop_duplicates(subset=["mmsi", "timestamp"], inplace=True)
@@ -139,7 +130,7 @@ def segment_trajectories(
 
 def _resample_trajectory(group: pd.DataFrame) -> pd.DataFrame:
     g = group.set_index("timestamp").sort_index()
-    g = g[["lat", "lon", "sog", "cog", "heading"]]
+    g = g[["lat", "lon", "sog", "cog"]]
 
     g = g.resample(RESAMPLE_FREQ).mean()
     g = g.interpolate(method="linear", limit=5)
@@ -152,17 +143,11 @@ def _resample_trajectory(group: pd.DataFrame) -> pd.DataFrame:
 
 
 def resample_all(df: pd.DataFrame) -> pd.DataFrame:
-    df_resampled = (
+    return (
         df.groupby("traj_uid", group_keys=False)
         .apply(_resample_trajectory, include_groups=False)
         .reset_index(drop=True)
     )
-
-    # Remove short trajectories
-    counts = df_resampled.groupby("traj_uid").size()
-    valid = counts[counts >= 5].index
-
-    return df_resampled[df_resampled["traj_uid"].isin(valid)]
 
 
 # endregion
@@ -170,26 +155,12 @@ def resample_all(df: pd.DataFrame) -> pd.DataFrame:
 # region Feature engineering
 
 
-def latlon_to_local_xy(df: pd.DataFrame) -> pd.DataFrame:
-    """Equirectangular projection centred on the ROI midpoint. Units: metres."""
-    lat_rad = np.deg2rad(df["lat"])
-    ref_lat_rad = np.deg2rad(REF_LAT)
-    df["x"] = (
-        (np.deg2rad(df["lon"]) - np.deg2rad(REF_LON))
-        * np.cos(ref_lat_rad)
-        * EARTH_RADIUS_M
-    )
-    df["y"] = (lat_rad - ref_lat_rad) * EARTH_RADIUS_M
-    return df
-
-
 def encode_circular_features(df: pd.DataFrame) -> pd.DataFrame:
-    for col in ["cog", "heading"]:
-        if col in df.columns:
-            rad = np.deg2rad(df[col])
-            df[f"{col}_sin"] = np.sin(rad)
-            df[f"{col}_cos"] = np.cos(rad)
-    df.drop(columns=["cog", "heading"], inplace=True)
+    rad = np.deg2rad(df["cog"])
+    df["cog_sin"] = np.sin(rad)
+    df["cog_cos"] = np.cos(rad)
+
+    df.drop(columns=["cog"], inplace=True)
     return df
 
 
@@ -259,7 +230,7 @@ def run_preprocessing_pipeline(
     print(f"Raw records: {len(df):,}")
 
     df = filter_region(df)
-    df = remove_stationary_vessels(df)
+    df = filter_vessel_speed(df)
     df = remove_noise_and_invalid_rows(df)
     print(f"Trajectories after filtering: {len(df):,}")
 
@@ -269,7 +240,6 @@ def run_preprocessing_pipeline(
     df = resample_all(df)
     print(f"Trajectories after resampling: {df['traj_uid'].nunique():,}")
 
-    df = latlon_to_local_xy(df)
     df = encode_circular_features(df)
 
     scaler = fit_scaler(df)

@@ -78,6 +78,7 @@ Our main pipeline for this will be divided into three parts:
 ### Decision: Preprocessing
 
 We already decided during the start of the project to copy the preprocessing of the baseline paper (Olesen et al. (2023)). We implemented this in our preprocessing.py which is part of our main pipeline.
+Some additions to the preprocessing are made to fit it to the LSTM approach. These are circular sin/cos encoding, normalization and fixed length sequence construction. Additionally to that we came up with ideas to modify the preprocessing further, but kept them stored in the repo to test them later.
 
 ### Decision: Model
 
