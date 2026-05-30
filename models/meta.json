@@ -1,5 +1,5 @@
 {
-  "threshold": 1.503016710281372,
+  "threshold": 1.333633303642273,
   "threshold_method": "mahalanobis",
   "hp": {
     "input_size": 7,

@@ -15,7 +15,7 @@ from sklearn.metrics import (
 )
 
 from model import LSTMAE
-from preprocessing import FEATURES, apply_scaler, pad_or_truncate
+from preprocessing import FEATURES, pad_or_truncate, EARTH_RADIUS_M, REF_LAT, REF_LON
 
 BASELINE_AUC = 0.79
 
@@ -49,15 +49,21 @@ def get_preprocessed_dtu_dataset(
         sog = np.array(track["speed"], dtype=np.float32)
         cog_raw = np.array(track["course"], dtype=np.float32)
 
+        ref_lat_rad = np.deg2rad(REF_LAT)
+        x = (
+            (np.deg2rad(lon) - np.deg2rad(REF_LON))
+            * np.cos(ref_lat_rad)
+            * EARTH_RADIUS_M
+        )
+        y = (np.deg2rad(lat) - np.deg2rad(REF_LAT)) * EARTH_RADIUS_M
+
         cog_sin = np.sin(np.deg2rad(cog_raw))
         cog_cos = np.cos(np.deg2rad(cog_raw))
         # Heading not in DTU data – use COG as fallback
         heading_sin = cog_sin.copy()
         heading_cos = cog_cos.copy()
 
-        seq = np.stack(
-            [lat, lon, sog, cog_sin, cog_cos, heading_sin, heading_cos], axis=1
-        )
+        seq = np.stack([x, y, sog, cog_sin, cog_cos, heading_sin, heading_cos], axis=1)
         seq = np.nan_to_num(seq, nan=0.0)
         trajectories.append(seq)
         labels.append(int(outlier_labels[i]))
@@ -70,12 +76,8 @@ def get_preprocessed_dtu_dataset(
 
     print(f"DTU dataset: {x_dtu_raw.shape}  |  anomalies: {y_true.sum()}/{len(y_true)}")
 
-    df_dtu = pd.DataFrame(
-        x_dtu_raw.reshape(-1, len(FEATURES)),
-        columns=FEATURES,
-    )
-    df_dtu = apply_scaler(df_dtu, scaler)
-    x_dtu = df_dtu.values.reshape(x_dtu_raw.shape).astype(np.float32)
+    flat = x_dtu_raw.reshape(-1, len(FEATURES))
+    x_dtu = scaler.transform(flat).reshape(x_dtu_raw.shape).astype(np.float32)
 
     return x_dtu, masks_dtu, y_true
 
@@ -159,13 +161,19 @@ def evaluate(
 def _print_results(results: dict) -> None:
     sep = "─" * 50
     print(f"\n{sep}")
-    print(f"  Evaluation on DTU dataset (N={results['n_normal']+results['n_anomalies']})")
+    print(
+        f"  Evaluation on DTU dataset (N={results['n_normal']+results['n_anomalies']})"
+    )
     print(sep)
-    print(f"ROC-AUC: {results['roc_auc']:.4f}. Beats baseline? {results['beats_baseline']}")
+    print(
+        f"ROC-AUC: {results['roc_auc']:.4f}. Beats baseline? {results['beats_baseline']}"
+    )
     print(f"PR-AUC: {results['pr_auc']:.4f}")
     print(f"F1: {results['f1']:.4f}")
     print(f"Precision: {results['precision']:.4f}   Recall: {results['recall']:.4f}")
-    print(f"TP={results['tp']}  FP={results['fp']}  TN={results['tn']}  FN={results['fn']}")
+    print(
+        f"TP={results['tp']}  FP={results['fp']}  TN={results['tn']}  FN={results['fn']}"
+    )
     print(sep)
 
     hints = []
@@ -182,9 +190,13 @@ def _print_results(results: dict) -> None:
     elif results["fp"] > 0 and results["fn"] == 0:
         hints.append(f"threshold too low — {results['fp']} false alarms, no misses")
     elif results["fn"] > results["fp"] * 2:
-        hints.append(f"FN ({results['fn']}) >> FP ({results['fp']}) — lower the threshold")
+        hints.append(
+            f"FN ({results['fn']}) >> FP ({results['fp']}) — lower the threshold"
+        )
     elif results["fp"] > results["fn"] * 2:
-        hints.append(f"FP ({results['fp']}) >> FN ({results['fn']}) — raise the threshold")
+        hints.append(
+            f"FP ({results['fp']}) >> FN ({results['fn']}) — raise the threshold"
+        )
 
     if results["precision"] > 0 and results["recall"] > 0:
         if results["precision"] < 0.4 and results["recall"] > 0.7:
@@ -258,7 +270,9 @@ def full_evaluation(
     best_thr, best_f1 = find_best_f1_threshold(scores, y_true)
     gap = best_thr - threshold
     direction = "raise" if gap > 0 else "lower"
-    print(f"Best-F1 threshold: {best_thr:.5f}  →  F1={best_f1:.4f}  (calibrated: {threshold:.5f}, {direction} by {abs(gap):.5f})")
+    print(
+        f"Best-F1 threshold: {best_thr:.5f}  →  F1={best_f1:.4f}  (calibrated: {threshold:.5f}, {direction} by {abs(gap):.5f})"
+    )
 
     feat_errs = compute_feature_errors(model, x_dtu, masks_dtu, feature_names, device)
     results["scores"] = scores

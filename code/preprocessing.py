@@ -6,6 +6,10 @@ from sklearn.preprocessing import MinMaxScaler
 # region Constants
 
 ROI = dict(lat_min=54.5, lat_max=56.0, lon_min=13.0, lon_max=16.0)
+EARTH_RADIUS_M = 6_371_000.0
+REF_LAT = (ROI["lat_min"] + ROI["lat_max"]) / 2
+REF_LON = (ROI["lon_min"] + ROI["lon_max"]) / 2
+
 RESAMPLE_FREQ = "2min"
 PASSIVE_NAV_STATUS = {"At anchor", "Moored"}
 MAX_SOG_KN = 38.9  # ~ 20 m/s
@@ -21,7 +25,7 @@ SEQ_LEN = 150
 # Sliding window stride for training sequences
 STRIDE = SEQ_LEN // 2
 
-FEATURES = ["lat", "lon", "sog", "cog_sin", "cog_cos", "heading_sin", "heading_cos"]
+FEATURES = ["x", "y", "sog", "cog_sin", "cog_cos", "heading_sin", "heading_cos"]
 
 # endregion
 
@@ -166,6 +170,19 @@ def resample_all(df: pd.DataFrame) -> pd.DataFrame:
 # region Feature engineering
 
 
+def latlon_to_local_xy(df: pd.DataFrame) -> pd.DataFrame:
+    """Equirectangular projection centred on the ROI midpoint. Units: metres."""
+    lat_rad = np.deg2rad(df["lat"])
+    ref_lat_rad = np.deg2rad(REF_LAT)
+    df["x"] = (
+        (np.deg2rad(df["lon"]) - np.deg2rad(REF_LON))
+        * np.cos(ref_lat_rad)
+        * EARTH_RADIUS_M
+    )
+    df["y"] = (lat_rad - ref_lat_rad) * EARTH_RADIUS_M
+    return df
+
+
 def encode_circular_features(df: pd.DataFrame) -> pd.DataFrame:
     for col in ["cog", "heading"]:
         if col in df.columns:
@@ -185,11 +202,6 @@ def fit_scaler(df: pd.DataFrame) -> MinMaxScaler:
     scaler = MinMaxScaler()
     df[FEATURES] = scaler.fit_transform(df[FEATURES])
     return scaler
-
-
-def apply_scaler(df: pd.DataFrame, scaler: MinMaxScaler) -> pd.DataFrame:
-    df[FEATURES] = scaler.transform(df[FEATURES])
-    return df
 
 
 def pad_or_truncate(seq: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -257,6 +269,7 @@ def run_preprocessing_pipeline(
     df = resample_all(df)
     print(f"Trajectories after resampling: {df['traj_uid'].nunique():,}")
 
+    df = latlon_to_local_xy(df)
     df = encode_circular_features(df)
 
     scaler = fit_scaler(df)
