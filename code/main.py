@@ -8,7 +8,7 @@ import numpy as np
 import torch
 
 from evaluate import full_evaluation, get_preprocessed_dtu_dataset
-from model import LSTMAutoencoder
+from model import LSTMAE
 from preprocessing import (
     FEATURES,
     SEQ_LEN,
@@ -148,17 +148,17 @@ def main() -> None:
     print(f"Device: {device}\n")
 
     print("Preprocessing AIS training data")
-    X_train, masks_train, _, scaler = run_preprocessing_pipeline(
+    x_train, masks_train, _, scaler = run_preprocessing_pipeline(
         AIS_CSV_PATHS,
     )
     joblib.dump(scaler, SCALER_PATH)
-    print(f"Training sequences: {X_train.shape}\n")
+    print(f"Training sequences: {x_train.shape}\n")
 
     print("Training LSTM Autoencoder")
-    model = LSTMAutoencoder(**HP)
+    model = LSTMAE(**HP)
     print(model, "\n")
 
-    model, history = train(model, X_train, masks_train, device=device, **TRAIN_KWARGS)
+    model, history = train(model, x_train, masks_train, device=device, **TRAIN_KWARGS)
 
     # Save training history
     history_path = os.path.join(RESULTS_DIR, "training_history.json")
@@ -166,24 +166,24 @@ def main() -> None:
         json.dump(history, f, indent=2)
 
     print("Threshold calibration")
-    threshold, normal_scores = calibrate_threshold(
-        model,
-        X_train,
-        masks_train,
+    threshold, _ = calibrate_threshold(
+        model=model,
+        x_normal=x_train,
+        masks_normal=masks_train,
         method=THRESHOLD_METHOD,
         device=device,
     )
 
     # Evaluate
     print("Loading DTU evaluation dataset")
-    X_dtu, masks_dtu, y_true = get_preprocessed_dtu_dataset(
+    x_dtu, masks_dtu, y_true = get_preprocessed_dtu_dataset(
         pkl_path=DTU_DATA_PKL, scaler=scaler
     )
 
     print("Evaluation (H7: ROC-AUC > 0.79)")
     results = full_evaluation(
         model,
-        X_dtu,
+        x_dtu,
         masks_dtu,
         y_true,
         threshold=threshold,

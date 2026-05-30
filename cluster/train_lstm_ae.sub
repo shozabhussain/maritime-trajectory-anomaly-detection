@@ -2,19 +2,22 @@
 # HTCondor Submit File — Maritime Anomaly Detection (LSTM Autoencoder)
 # SIC Cluster, Universität des Saarlandes
 #
-# Submit:  condor_submit train_lstm_ae.sub
+# Submit:  condor_submit ~/data-science/cluster/train_lstm_ae.sub
 # Status:  condor_q
 # Errors:  condor_q -hold <jobid>
 # ===========================================================================
 
-universe     = docker
-docker_image = pytorch/pytorch:2.2.0-cuda12.1-cudnn8-runtime
+universe                = docker
+docker_image            = pytorch/pytorch:2.2.0-cuda12.1-cudnn8-runtime
 
-executable   = /home/$(USER)/data-science/cluster/run_training.sh
+executable              = $ENV(HOME)/data-science/cluster/run_training.sh
 
-output       = /home/$(USER)/data-science/cluster/logs/train.$(ClusterId).$(ProcId).out
-error        = /home/$(USER)/data-science/cluster/logs/train.$(ClusterId).$(ProcId).err
-log          = /home/$(USER)/data-science/cluster/logs/train.$(ClusterId).log
+output                  = logs/train.$(ClusterId).$(ProcId).out
+error                   = logs/train.$(ClusterId).$(ProcId).err
+log                     = logs/train.$(ClusterId).log
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
 
 # ---------------------------------------------------------------------------
 # Hardware requirements
@@ -22,12 +25,13 @@ log          = /home/$(USER)/data-science/cluster/logs/train.$(ClusterId).log
 # ---------------------------------------------------------------------------
 request_GPUs   = 1
 request_CPUs   = 4
-request_memory = 48G
+request_memory = 24G
 
 # ---------------------------------------------------------------------------
-# Mount /home into the container so all data/code is accessible
+# Mount /home and scratch into the container so all data/code is accessible
 # ---------------------------------------------------------------------------
 requirements          = UidDomain == "cs.uni-saarland.de"
 +WantGPUHomeMounted   = true
++WantScratchMounted   = true
 
 queue 1

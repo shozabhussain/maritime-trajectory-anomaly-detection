@@ -7,7 +7,7 @@ import torch.nn as nn
 import torch.optim as optim
 from torch.utils.data import DataLoader, TensorDataset
 
-from model import LSTMAutoencoder
+from model import LSTMAE
 
 
 def _masked_mse(
@@ -26,9 +26,9 @@ def _masked_mse(
 
 
 def train(
-    model: LSTMAutoencoder,
-    X_train: np.ndarray,
-    masks_train: np.ndarray,
+    model: LSTMAE,
+    x: np.ndarray,
+    masks: np.ndarray,
     *,
     epochs: int = 100,
     batch_size: int = 64,
@@ -39,30 +39,30 @@ def train(
     grad_clip: float = 1.0,
     checkpoint_dir: str = "models",
     device: str | None = None,
-) -> tuple[LSTMAutoencoder, list[dict]]:
+) -> tuple[LSTMAE, list[dict]]:
 
     if device is None:
         device = "cuda" if torch.cuda.is_available() else "cpu"
 
-    print(f"Training on {device}  |  model params: {model.num_parameters:,}")
+    print(f"Training on {device}")
     model = model.to(device)
 
     Path(checkpoint_dir).mkdir(parents=True, exist_ok=True)
     checkpoint_path = os.path.join(checkpoint_dir, "lstm_ae_best.pt")
 
     # Split train / validation
-    n = len(X_train)
+    n = len(x)
     n_val = max(1, int(n * val_split))
     idx = torch.randperm(n)
 
-    X_t = torch.tensor(X_train, dtype=torch.float32).to(device)
-    M_t = torch.tensor(masks_train, dtype=torch.bool).to(device)
+    x_tensor = torch.tensor(x, dtype=torch.float32).to(device)
+    m_tensor = torch.tensor(masks, dtype=torch.bool).to(device)
 
-    X_val, M_val = X_t[idx[:n_val]], M_t[idx[:n_val]]
-    X_tr, M_tr = X_t[idx[n_val:]], M_t[idx[n_val:]]
+    x_val, m_val = x_tensor[idx[:n_val]], m_tensor[idx[:n_val]]
+    x_train, m_train = x_tensor[idx[n_val:]], m_tensor[idx[n_val:]]
 
     loader = DataLoader(
-        TensorDataset(X_tr, M_tr),
+        TensorDataset(x_train, m_train),
         batch_size=batch_size,
         shuffle=True,
         drop_last=True,  # keeps batch size stable for LSTM
@@ -83,7 +83,7 @@ def train(
         train_loss = 0.0
         for xb, mb in loader:
             optimizer.zero_grad()
-            x_hat, _ = model(xb)
+            x_hat = model(xb)
             loss = _masked_mse(xb, x_hat, mb)
             loss.backward()
             nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
@@ -94,8 +94,8 @@ def train(
         # ---- validation ----
         model.eval()
         with torch.no_grad():
-            x_hat_v, _ = model(X_val)
-            val_loss = _masked_mse(X_val, x_hat_v, M_val).item()
+            x_hat_v = model(x_val)
+            val_loss = _masked_mse(x_val, x_hat_v, m_val).item()
 
         scheduler.step(val_loss)
         history.append({"epoch": epoch, "train_loss": train_loss, "val_loss": val_loss})
@@ -123,14 +123,14 @@ def train(
     return model, history
 
 
-# ---------------------------------------------------------------------------
-# Threshold calibration
-# ---------------------------------------------------------------------------
+# endregion
+
+# region threshold
 
 
 def calibrate_threshold(
-    model: LSTMAutoencoder,
-    X_normal: np.ndarray,
+    model: LSTMAE,
+    x_normal: np.ndarray,
     masks_normal: np.ndarray,
     *,
     method: str = "mahalanobis",
@@ -139,11 +139,11 @@ def calibrate_threshold(
     device: str = "cpu",
 ) -> tuple[float, np.ndarray]:
     model.eval()
-    X_t = torch.tensor(X_normal, dtype=torch.float32).to(device)
-    M_t = torch.tensor(masks_normal, dtype=torch.bool).to(device)
+    x_tensor = torch.tensor(x_normal, dtype=torch.float32).to(device)
+    m_tensor = torch.tensor(masks_normal, dtype=torch.bool).to(device)
 
     with torch.no_grad():
-        scores = model.anomaly_score(X_t, M_t).cpu().numpy()
+        scores = model.anomaly_score(x_tensor, m_tensor).cpu().numpy()
 
     if method == "percentile":
         threshold = float(np.percentile(scores, percentile))
@@ -157,8 +157,10 @@ def calibrate_threshold(
 
     print(f"\nThreshold calibration ({method}):")
     print(
-        f"  normal scores – mean: {scores.mean():.5f}, "
-        f"std: {scores.std():.5f}, max: {scores.max():.5f}"
+        f"  normal scores – mean: {scores.mean():.5f}, std: {scores.std():.5f}, max: {scores.max():.5f}"
     )
-    print(f"  threshold     → {threshold:.5f}")
+    print(f"threshold → {threshold:.5f}")
     return threshold, scores
+
+
+# endregion

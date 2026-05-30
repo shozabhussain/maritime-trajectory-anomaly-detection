@@ -18,9 +18,8 @@ MAX_TRAJ_LEN_HOURS = 12
 # At 2-min resampling: 150 steps ≈ 5 h, covering the DTU dataset median.
 SEQ_LEN = 150
 
-# Sliding window stride for training sequences (50% overlap → more training samples).
-# pad_or_truncate is still used for DTU evaluation (1 sequence per trajectory).
-STRIDE = SEQ_LEN // 2  # 75 steps = 2.5 h
+# Sliding window stride for training sequences
+STRIDE = SEQ_LEN // 2
 
 FEATURES = ["lat", "lon", "sog", "cog_sin", "cog_cos", "heading_sin", "heading_cos"]
 
@@ -262,9 +261,9 @@ def run_preprocessing_pipeline(
 
     scaler = fit_scaler(df)
 
-    X, masks, ids = build_sequences(df)
-    print(f"  Final tensor shape : {X.shape}")
-    return X, masks, ids, scaler
+    x, masks, ids = build_sequences(df)
+    print(f"  Final tensor shape : {x.shape}")
+    return x, masks, ids, scaler
 
 
 # endregion

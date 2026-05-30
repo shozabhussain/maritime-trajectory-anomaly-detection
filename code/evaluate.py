@@ -14,7 +14,7 @@ from sklearn.metrics import (
     roc_curve,
 )
 
-from model import LSTMAutoencoder
+from model import LSTMAE
 from preprocessing import FEATURES, apply_scaler, pad_or_truncate
 
 BASELINE_AUC = 0.79
@@ -64,51 +64,51 @@ def get_preprocessed_dtu_dataset(
 
     seqs, masks = zip(*[pad_or_truncate(s) for s in trajectories])
 
-    X_dtu_raw = np.stack(seqs)
+    x_dtu_raw = np.stack(seqs)
     masks_dtu = np.stack(masks)
     y_true = np.array(labels, dtype=np.int64)
 
-    print(f"DTU dataset: {X_dtu_raw.shape}  |  anomalies: {y_true.sum()}/{len(y_true)}")
+    print(f"DTU dataset: {x_dtu_raw.shape}  |  anomalies: {y_true.sum()}/{len(y_true)}")
 
     df_dtu = pd.DataFrame(
-        X_dtu_raw.reshape(-1, len(FEATURES)),
+        x_dtu_raw.reshape(-1, len(FEATURES)),
         columns=FEATURES,
     )
     df_dtu = apply_scaler(df_dtu, scaler)
-    X_dtu = df_dtu.values.reshape(X_dtu_raw.shape).astype(np.float32)
+    x_dtu = df_dtu.values.reshape(x_dtu_raw.shape).astype(np.float32)
 
-    return X_dtu, masks_dtu, y_true
+    return x_dtu, masks_dtu, y_true
 
 
 # region Score computation
 
 
 def compute_scores(
-    model: LSTMAutoencoder,
-    X: np.ndarray,
+    model: LSTMAE,
+    x: np.ndarray,
     masks: np.ndarray,
     device: str = "cpu",
 ) -> np.ndarray:
     model.eval()
-    X_t = torch.tensor(X, dtype=torch.float32).to(device)
-    M_t = torch.tensor(masks, dtype=torch.bool).to(device)
+    x_tensor = torch.tensor(x, dtype=torch.float32).to(device)
+    m_tensor = torch.tensor(masks, dtype=torch.bool).to(device)
     with torch.no_grad():
-        scores = model.anomaly_score(X_t, M_t).cpu().numpy()
+        scores = model.anomaly_score(x_tensor, m_tensor).cpu().numpy()
     return scores
 
 
 def compute_feature_errors(
-    model: LSTMAutoencoder,
-    X: np.ndarray,
+    model: LSTMAE,
+    x: np.ndarray,
     masks: np.ndarray,
     feature_names: list[str] | None = None,
     device: str = "cpu",
 ) -> dict[str, np.ndarray]:
     model.eval()
-    X_t = torch.tensor(X, dtype=torch.float32).to(device)
-    M_t = torch.tensor(masks, dtype=torch.bool).to(device)
+    x_tensor = torch.tensor(x, dtype=torch.float32).to(device)
+    m_tensor = torch.tensor(masks, dtype=torch.bool).to(device)
     with torch.no_grad():
-        errs = model.feature_reconstruction_error(X_t, M_t).cpu().numpy()
+        errs = model.feature_reconstruction_error(x_tensor, m_tensor).cpu().numpy()
 
     d = errs.shape[1]
     if feature_names is None:
@@ -215,21 +215,21 @@ def find_best_f1_threshold(
 
 
 def full_evaluation(
-    model: LSTMAutoencoder,
-    X_dtu: np.ndarray,
+    model: LSTMAE,
+    x_dtu: np.ndarray,
     masks_dtu: np.ndarray,
     y_true: np.ndarray,
     threshold: float,
     feature_names: list[str] | None = None,
     device: str = "cpu",
 ) -> dict:
-    scores = compute_scores(model, X_dtu, masks_dtu, device=device)
+    scores = compute_scores(model, x_dtu, masks_dtu, device=device)
     results = evaluate(scores, y_true, threshold)
 
     best_thr, best_f1 = find_best_f1_threshold(scores, y_true)
-    print(f"  Best-F1 threshold: {best_thr:.5f}  →  F1={best_f1:.4f}")
+    print(f"Best-F1 threshold: {best_thr:.5f}  →  F1={best_f1:.4f}")
 
-    feat_errs = compute_feature_errors(model, X_dtu, masks_dtu, feature_names, device)
+    feat_errs = compute_feature_errors(model, x_dtu, masks_dtu, feature_names, device)
     results["scores"] = scores
     results["feature_errors"] = feat_errs
     results["best_f1_threshold"] = best_thr
