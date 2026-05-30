@@ -63,13 +63,44 @@ The initial goal is to reproduce the preprocessing assumptions of the baseline p
 
 ---
 
-<!-- Add new weekly entries below in the format:
+## CW 22 - 30.05.2026
 
-## CW [X] – [Date]
+### Decision: Primary Focus - Abnormality Detection
 
-### [Decision / Topic]
-- What was decided and why
-- Alternatives considered
-- Impact on methodology
+Although the explainability part of this work is equally important to us, we decided to work on the abnormality detection first, since this is the basis.
 
--->
+Our main pipeline for this will be divided into three parts:
+
+1. Preprocessing
+2. Training
+3. Evaluating
+
+### Decision: Preprocessing
+
+We already decided during the start of the project to copy the preprocessing of the baseline paper (Olesen et al. (2023)). We implemented this in our preprocessing.py which is part of our main pipeline.
+
+### Decision: Model
+
+As a base model, the LSTM Autoencoder developed by [matanle51](https://github.com/matanle51/LSTM_AutoEncoder/tree/master) is chosen. In the further process the model is tested within the pipeline and adjusted.
+
+### Decision: Evaluation
+
+For the evaluation the DTU dataset, generated from Olesen et al. (2023), is preprocessed, similar to the training data. To calculate the anomaly score, the reconstruction error is used. To further analyse and optimize the model, multiple metrics are chosen, based on metrics known from the lecture and the baseline paper.
+
+### Decision: Computation
+
+The training will be computed via the provided SIC HPC cluster access. To access it, a cluster folder was introduced based on the condor tutorial.
+
+### AI Interaction - CW 22
+
+**Task:** Create notebooks, fix bugs in pipeline, setup cluster usage
+
+**Tools:** Claude Code
+
+**Prompt summary:** The AI was asked to create jupyter notebooks from the pipeline to test it and during testing it was asked to fix multiple bugs and errors, that occured. The AI also had the task to help fixing error regarding the submission of the code towards the HPC cluster (this is still ongoing).
+
+**Output summary:** The AI created the notebooks, helped fixing the bugs regarding input and output sizes as well as layer structure. It also provided a structure for using arguments for the pipeline. Also recommendations for the HPC usage were given.
+
+**Accepted / rejected / modified:** The notebooks where modifed to reduce logging and fit to local data. We accepted the fixes regarding bugs and agrument structure, but the HPC recommendations did not work.
+
+---

@@ -168,7 +168,7 @@ def main() -> None:
     print("Threshold calibration")
     threshold, _ = calibrate_threshold(
         model=model,
-        x_normal=x_train,
+        x_train=x_train,
         masks_normal=masks_train,
         method=THRESHOLD_METHOD,
         device=device,
@@ -182,10 +182,10 @@ def main() -> None:
 
     print("Evaluation (H7: ROC-AUC > 0.79)")
     results = full_evaluation(
-        model,
-        x_dtu,
-        masks_dtu,
-        y_true,
+        mdoel=model,
+        x_dtu=x_dtu,
+        masks_dtu=masks_dtu,
+        y_true=y_true,
         threshold=threshold,
         feature_names=FEATURES,
         device=device,

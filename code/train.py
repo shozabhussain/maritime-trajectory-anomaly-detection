@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 import torch
@@ -127,19 +128,19 @@ def train(
 
 # region threshold
 
+Threshold = Literal["mahalanobis", "percentile"]
 
 def calibrate_threshold(
     model: LSTMAE,
-    x_normal: np.ndarray,
+    x_train: np.ndarray,
     masks_normal: np.ndarray,
-    *,
-    method: str = "mahalanobis",
+    method: Threshold = "mahalanobis",
     percentile: float = 95.0,
     k_sigma: float = 3.0,
     device: str = "cpu",
 ) -> tuple[float, np.ndarray]:
     model.eval()
-    x_tensor = torch.tensor(x_normal, dtype=torch.float32).to(device)
+    x_tensor = torch.tensor(x_train, dtype=torch.float32).to(device)
     m_tensor = torch.tensor(masks_normal, dtype=torch.bool).to(device)
 
     with torch.no_grad():
@@ -147,13 +148,9 @@ def calibrate_threshold(
 
     if method == "percentile":
         threshold = float(np.percentile(scores, percentile))
-    elif method == "mahalanobis":
+    else:
         mu, sigma = scores.mean(), scores.std()
         threshold = float(mu + k_sigma * sigma)
-    else:
-        raise ValueError(
-            f"Unknown method: {method!r}. Choose 'percentile' or 'mahalanobis'."
-        )
 
     print(f"\nThreshold calibration ({method}):")
     print(

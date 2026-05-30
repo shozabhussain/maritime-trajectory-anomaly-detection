@@ -101,7 +101,7 @@ def compute_feature_errors(
     model: LSTMAE,
     x: np.ndarray,
     masks: np.ndarray,
-    feature_names: list[str] | None = None,
+    feature_names: list[str],
     device: str = "cpu",
 ) -> dict[str, np.ndarray]:
     model.eval()
@@ -110,9 +110,6 @@ def compute_feature_errors(
     with torch.no_grad():
         errs = model.feature_reconstruction_error(x_tensor, m_tensor).cpu().numpy()
 
-    d = errs.shape[1]
-    if feature_names is None:
-        feature_names = [f"feature_{i}" for i in range(d)]
     return {name: errs[:, i] for i, name in enumerate(feature_names)}
 
 
@@ -125,7 +122,6 @@ def evaluate(
     scores: np.ndarray,
     y_true: np.ndarray,
     threshold: float,
-    verbose: bool = True,
 ) -> dict:
     y_pred = (scores > threshold).astype(int)
 
@@ -155,23 +151,53 @@ def evaluate(
         beats_baseline=roc_auc > BASELINE_AUC,
     )
 
-    if verbose:
-        _print_results(results)
+    _print_results(results)
 
     return results
 
 
-def _print_results(r: dict) -> None:
+def _print_results(results: dict) -> None:
     sep = "─" * 50
     print(f"\n{sep}")
-    print(f"  Evaluation on DTU dataset (N={r['n_normal']+r['n_anomalies']})")
+    print(f"  Evaluation on DTU dataset (N={results['n_normal']+results['n_anomalies']})")
     print(sep)
-    print(f"ROC-AUC: {r['roc_auc']:.4f}. Beats baseline? {r['beats_baseline']}")
-    print(f"PR-AUC: {r['pr_auc']:.4f}")
-    print(f"F1: {r['f1']:.4f}")
-    print(f"Precision: {r['precision']:.4f}   Recall: {r['recall']:.4f}")
-    print(f"TP={r['tp']}  FP={r['fp']}  TN={r['tn']}  FN={r['fn']}")
+    print(f"ROC-AUC: {results['roc_auc']:.4f}. Beats baseline? {results['beats_baseline']}")
+    print(f"PR-AUC: {results['pr_auc']:.4f}")
+    print(f"F1: {results['f1']:.4f}")
+    print(f"Precision: {results['precision']:.4f}   Recall: {results['recall']:.4f}")
+    print(f"TP={results['tp']}  FP={results['fp']}  TN={results['tn']}  FN={results['fn']}")
     print(sep)
+
+    hints = []
+
+    if not results["beats_baseline"]:
+        hints.append("below baseline — fix the model before touching the threshold")
+
+    auc_gap = results["roc_auc"] - results["pr_auc"]
+    if auc_gap > 0.15:
+        hints.append(f"ROC/PR gap {auc_gap:.2f} — too many FP on the rare class")
+
+    if results["fn"] > 0 and results["fp"] == 0:
+        hints.append(f"threshold too high — missing {results['fn']} anomalies")
+    elif results["fp"] > 0 and results["fn"] == 0:
+        hints.append(f"threshold too low — {results['fp']} false alarms, no misses")
+    elif results["fn"] > results["fp"] * 2:
+        hints.append(f"FN ({results['fn']}) >> FP ({results['fp']}) — lower the threshold")
+    elif results["fp"] > results["fn"] * 2:
+        hints.append(f"FP ({results['fp']}) >> FN ({results['fn']}) — raise the threshold")
+
+    if results["precision"] > 0 and results["recall"] > 0:
+        if results["precision"] < 0.4 and results["recall"] > 0.7:
+            hints.append("catching most anomalies but too noisy — raise threshold")
+        elif results["recall"] < 0.4 and results["precision"] > 0.7:
+            hints.append("clean flags but missing too much — lower threshold")
+
+    if results["f1"] == 0.0:
+        hints.append("F1=0, model flags nothing — run find_best_f1_threshold()")
+
+    if hints:
+        print("  !  " + " | ".join(hints))
+        print(sep)
 
 
 # endregion
@@ -201,7 +227,10 @@ def find_best_f1_threshold(
     scores: np.ndarray,
     y_true: np.ndarray,
 ) -> tuple[float, float]:
+    # F1 = 2 * (Precision * Recall) / (Precision + Recall)
+
     precision, recall, thresholds = precision_recall_curve(y_true, scores)
+
     # Avoid division by zero
     denom = precision + recall
     f1s = np.where(denom > 0, 2 * precision * recall / denom, 0.0)
@@ -227,7 +256,9 @@ def full_evaluation(
     results = evaluate(scores, y_true, threshold)
 
     best_thr, best_f1 = find_best_f1_threshold(scores, y_true)
-    print(f"Best-F1 threshold: {best_thr:.5f}  →  F1={best_f1:.4f}")
+    gap = best_thr - threshold
+    direction = "raise" if gap > 0 else "lower"
+    print(f"Best-F1 threshold: {best_thr:.5f}  →  F1={best_f1:.4f}  (calibrated: {threshold:.5f}, {direction} by {abs(gap):.5f})")
 
     feat_errs = compute_feature_errors(model, x_dtu, masks_dtu, feature_names, device)
     results["scores"] = scores
