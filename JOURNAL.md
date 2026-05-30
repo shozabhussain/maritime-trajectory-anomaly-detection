@@ -63,6 +63,26 @@ The initial goal is to reproduce the preprocessing assumptions of the baseline p
 
 ---
 
+### CW 21 - 22.05.2026
+
+### Decision: Paper Work Part 1
+
+Because of the due date of the first paper submission there was no work at the code of the project. The main focus was literature research and paper work. The approaches defined and chosen in the paper will be applied in the following weeks
+
+### AI Interaction - CW 21
+
+**Task:** Review our paper work
+
+**Tools:** ChatGPT, Claude
+
+**Prompt summary:** The AI was asked to review the given paper reagrding grammar, syntax, intelligibility, logic and requirements of a publishable paper.
+
+**Output summary:** The AI highlighted grammar mistakes and inconsistency in citation with the exact sentences to fix it.
+
+**Accepted / rejected / modified:** We accepted the found errors and adjusted them in the paper.
+
+---
+
 <!-- Add new weekly entries below in the format:
 
 ## CW [X] – [Date]
