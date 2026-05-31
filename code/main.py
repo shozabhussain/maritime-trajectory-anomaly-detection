@@ -182,7 +182,7 @@ def main() -> None:
 
     print("Evaluation (H7: ROC-AUC > 0.79)")
     results = full_evaluation(
-        mdoel=model,
+        model=model,
         x_dtu=x_dtu,
         masks_dtu=masks_dtu,
         y_true=y_true,
