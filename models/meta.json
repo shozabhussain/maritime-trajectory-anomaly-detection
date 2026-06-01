@@ -1,0 +1,12 @@
+{
+  "threshold": 0.9707738757133484,
+  "threshold_method": "mahalanobis",
+  "hp": {
+    "input_size": 5,
+    "hidden_size": 64,
+    "latent_size": 32,
+    "num_layers": 2,
+    "seq_len": 150,
+    "dropout": 0.2
+  }
+}
