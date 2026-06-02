@@ -55,11 +55,6 @@ python "${BASE}/code/main.py" \
     --dtu_pkl     "${BASE}/data/dtu/data_AIS_Custom_13122021_13122021_CarFisHigMilPasPleSaiTan_600_99999999_0.pkl" \
     --model_dir   "${BASE}/results/models" \
     --results_dir "${BASE}/results/output" \
-    --epochs      100 \
-    --batch_size  64 \
-    --hidden_dim  64 \
-    --latent_dim  32 \
-    --patience    10
 
 echo ""
 echo "=============================================="
