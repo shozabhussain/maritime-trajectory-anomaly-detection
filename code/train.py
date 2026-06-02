@@ -130,6 +130,7 @@ def train(
 
 Threshold = Literal["mahalanobis", "percentile"]
 
+
 def calibrate_threshold(
     model: LSTMAE,
     x_train: np.ndarray,
@@ -140,11 +141,17 @@ def calibrate_threshold(
     device: str = "cpu",
 ) -> tuple[float, np.ndarray]:
     model.eval()
-    x_tensor = torch.tensor(x_train, dtype=torch.float32).to(device)
-    m_tensor = torch.tensor(masks_normal, dtype=torch.bool).to(device)
+    x_tensor = torch.tensor(x_train, dtype=torch.float32)
+    m_tensor = torch.tensor(masks_normal, dtype=torch.bool)
 
+    all_scores = []
+    batch_size = 256
     with torch.no_grad():
-        scores = model.anomaly_score(x_tensor, m_tensor).cpu().numpy()
+        for i in range(0, len(x_tensor), batch_size):
+            xb = x_tensor[i : i + batch_size].to(device)
+            mb = m_tensor[i : i + batch_size].to(device)
+            all_scores.append(model.anomaly_score(xb, mb).cpu())
+    scores = torch.cat(all_scores).numpy()
 
     if method == "percentile":
         threshold = float(np.percentile(scores, percentile))
