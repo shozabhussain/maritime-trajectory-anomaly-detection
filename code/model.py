@@ -51,14 +51,12 @@ class Decoder(nn.Module):
             batch_first=True,
         )
         self.fc = nn.Linear(in_features=hidden_size, out_features=output_size)
-        self.act = nn.Sigmoid()
 
     def forward(self, z: torch.Tensor):
-        # z: (batch, latent_size) → (batch, seq_len, hidden_size)
+        # z: (batch, latent_size) -> (batch, seq_len, hidden_size)
         z = self.fc_in(z).unsqueeze(1).repeat(1, self.seq_len, 1)
         dec_out, _ = self.lstm_dec(z)
         dec_out = self.fc(dec_out)
-        dec_out = self.act(dec_out)
 
         return dec_out
 
@@ -125,7 +123,7 @@ class LSTMAE(nn.Module):
 
         if mask is not None:
             w = mask.unsqueeze(-1).float()
-            scores = (error * w).sum(dim=(1, 2))
+            scores = (error * w).sum(dim=1)
             counts = w.sum(dim=1).clamp(min=1.0)
             scores = scores / counts
         else:

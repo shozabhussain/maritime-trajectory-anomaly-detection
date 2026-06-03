@@ -103,8 +103,8 @@ def train(
 
         if epoch % 10 == 0 or epoch == 1:
             print(
-                f"Epoch {epoch:4d}/{epochs} │ "
-                f"train_loss {train_loss:.5f} │ val_loss {val_loss:.5f}"
+                f"Epoch {epoch:4d}/{epochs} | "
+                f"train_loss {train_loss:.5f} | val_loss {val_loss:.5f}"
             )
 
         # ---- early stopping ----
@@ -161,9 +161,9 @@ def calibrate_threshold(
 
     print(f"\nThreshold calibration ({method}):")
     print(
-        f"  normal scores – mean: {scores.mean():.5f}, std: {scores.std():.5f}, max: {scores.max():.5f}"
+        f"  normal scores - mean: {scores.mean():.5f}, std: {scores.std():.5f}, max: {scores.max():.5f}"
     )
-    print(f"threshold → {threshold:.5f}")
+    print(f"threshold -> {threshold:.5f}")
     return threshold, scores
 
 

@@ -51,10 +51,12 @@ echo "[run] Starting training pipeline..."
 echo ""
 
 python "${BASE}/code/main.py" \
-    --ais_dir     "${BASE}/data/ais_december_2021" \
-    --dtu_pkl     "${BASE}/data/dtu/data_AIS_Custom_13122021_13122021_CarFisHigMilPasPleSaiTan_600_99999999_0.pkl" \
-    --model_dir   "${BASE}/results/models" \
-    --results_dir "${BASE}/results/output" \
+    --ais_dir          "${BASE}/data/ais_december_2021" \
+    --dtu_pkl          "${BASE}/data/dtu/data_AIS_Custom_13122021_13122021_CarFisHigMilPasPleSaiTan_600_99999999_0.pkl" \
+    --model_dir        "${BASE}/results/models" \
+    --results_dir      "${BASE}/results/output" \
+    --batch_size       128 \
+    --threshold_method "percentile" \
 
 echo ""
 echo "=============================================="
