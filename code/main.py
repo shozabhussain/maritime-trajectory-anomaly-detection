@@ -26,10 +26,7 @@ DEFAULT_AIS_CSV_PATHS: list[str] = [
     "C:/Users/mastm/Downloads/aisdk-2021-12/aisdk-2021-12-05.csv",
 ]
 
-DEFAULT_DTU_DATA_PKL = (
-    "C:/Users/mastm/Downloads/DS Validation Data/"
-    "data_AIS_Custom_13122021_13122021_CarFisHigMilPasPleSaiTan_600_99999999_0.pkl"
-)
+DEFAULT_DTU_DATA_PKL = "data/dtu/data_AIS_Custom_13122021_13122021_CarFisHigMilPasPleSaiTan_600_43200_120.pkl"
 
 MODEL_DIR = "models"
 RESULTS_DIR = "results"
@@ -55,7 +52,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--dtu_pkl",
         default=DEFAULT_DTU_DATA_PKL,
-        metavar="PATH",
+        metavar="FILE",
     )
     parser.add_argument("--model_dir", default=MODEL_DIR, metavar="DIR")
     parser.add_argument("--results_dir", default=RESULTS_DIR, metavar="DIR")
@@ -63,8 +60,8 @@ def parse_args() -> argparse.Namespace:
     # Hyperparameters
     parser.add_argument("--hidden_size", type=int, default=64, metavar="N")
     parser.add_argument("--latent_size", type=int, default=3, metavar="N")
-    parser.add_argument("--num_layers", type=int, default=2, metavar="N")
-    parser.add_argument("--dropout", type=float, default=0.2, metavar="F")
+    parser.add_argument("--num_layers", type=int, default=1, metavar="N")
+    parser.add_argument("--dropout", type=float, default=0.0, metavar="F")
     parser.add_argument("--epochs", type=int, default=150, metavar="N")
     parser.add_argument("--batch_size", type=int, default=32, metavar="N")
     parser.add_argument("--lr", type=float, default=1e-4, metavar="F")

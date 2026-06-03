@@ -125,3 +125,39 @@ The training will be computed via the provided SIC HPC cluster access. To access
 **Accepted / rejected / modified:** The notebooks where modifed to reduce logging and fit to local data. We accepted the fixes regarding bugs and agrument structure, but the HPC recommendations did not work.
 
 ---
+
+## CW 23 – 03.06.2026
+
+### Decision: Model Fine-Tuning Strategy
+
+The baseline pipeline from CW 22 produced an ROC-AUC of 0.6586 (target: 0.79). Diagnostic analysis revealed that the model reconstructed anomalous trajectories better than normal ones. We addressed this iteratively:
+
+1. **Architecture:** Reduced latent size (32 -> 3) to tighten the bottleneck. Simplified to num_layers=1, dropout=0.0 (PyTorch only applies LSTM dropout between layers). Final config: hidden_size=64, latent_size=3, num_layers=1, dropout=0.0.
+
+2. **Training stabilization:** The following parameters were adjusted to stabilize the training and prevent over- and underfitting: Epochs (100 -> 150), learning rate (1e-3 -> 1e-4), batch size (64 -> 32), patience (10 -> 20).
+
+3. **Feature addition:** Added kinemtatic derivatives as features to train the model on movement changes. The added features are rate of turn (ROT) and acceleration.
+
+4. **Feature selection:** Per-feature analysis showed spatial features were counter-productive — anomalous vessels follow simpler paths that are easier to reconstruct. We removed lat, lon and kept 7 kinematic features (sog, cog_sin/cos, heading_sin/cos, rot, acc).
+
+5. **StandardScaler replacing MinMaxScaler:** MinMaxScaler equalizes range but not variance, letting high-variance features dominate MSE. Switching to StandardScaler required removing the decoder's Sigmoid activation.
+
+6. **Autoregressive decoder:** Replaced the repeat-decode pattern (latent copied 150x) with teacher-forced autoregressive decoding. At each timestep the decoder receives [previous output + latent]. This forces the model to learn temporal transitions, making complex normal trajectories easier and simple anomalous ones harder to reconstruct. Biggest single improvement: ROC-AUC 0.67 -> 0.71.
+
+7. **Correct DTU evaluation dataset:** We had been evaluating on `600_99999999_0` (unfiltered, no resampling). Cross-referencing the baseline paper parameters (10 min minimum, 12h max, 120s resampling) with the pickle metadata identified `600_43200_120` as the correct dataset. On this dataset, ROC-AUC = **0.837** (5 days local) — already beating the 0.79 baseline.
+
+### AI Interaction - CW 23
+
+**Task:** Diagnose model performance, implement improvements, identify correct evaluation dataset.
+
+**Tools:** Claude Code
+
+**Prompt summary:** The AI was asked to analyze inverted reconstruction errors, iteratively implement architecture/feature/scaler changes, implement the autoregressive decoder, and cross-reference the baseline paper to identify the correct DTU dataset variant.
+
+**Output summary:** The AI implemented all changes above, tested each locally, and identified `600_43200_120` as the paper-matching dataset by extracting metadata from the pickle files.
+
+**Accepted / rejected / modified:** Accepted architecture changes, feature selection, StandardScaler, autoregressive decoder. Rejected autoregressive inference at eval (performance degraded). A teammate's StandardScaler recommendation was integrated.
+
+**Paper implication:** Document the autoregressive decoder as key architectural improvement, the rationale for kinematic-only features, StandardScaler choice, and clearly state `600_43200_120` as the evaluation dataset matching the baseline paper.
+
+---
