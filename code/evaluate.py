@@ -83,16 +83,6 @@ def get_preprocessed_dtu_dataset(
     flat = x_dtu_raw.reshape(-1, len(FEATURES))
     x_dtu = scaler.transform(flat).reshape(x_dtu_raw.shape).astype(np.float32)
 
-    # Distribution shift diagnostic: check for extreme z-scores in DTU data
-    scaled_flat = x_dtu.reshape(-1, len(FEATURES))
-    extreme = (np.abs(scaled_flat) > 3.0).mean(axis=0)
-    print("Distribution shift diagnostic (fraction |z| > 3):")
-    for i, feat in enumerate(FEATURES):
-        if extreme[i] > 0.01:
-            print(f"  {feat:<18s}: {extreme[i]:.3f}")
-    if all(extreme[i] <= 0.01 for i in range(len(FEATURES))):
-        print("  All features within normal range (< 1% extreme)")
-
     return x_dtu, masks_dtu, y_true
 
 

@@ -144,7 +144,7 @@ The baseline pipeline from CW 22 produced an ROC-AUC of 0.6586 (target: 0.79). D
 
 6. **Autoregressive decoder:** Replaced the repeat-decode pattern (latent copied 150x) with teacher-forced autoregressive decoding. At each timestep the decoder receives [previous output + latent]. This forces the model to learn temporal transitions, making complex normal trajectories easier and simple anomalous ones harder to reconstruct. Biggest single improvement: ROC-AUC 0.67 -> 0.71.
 
-7. **Correct DTU evaluation dataset:** We had been evaluating on `600_99999999_0` (unfiltered, no resampling). Cross-referencing the baseline paper parameters (10 min minimum, 12h max, 120s resampling) with the pickle metadata identified `600_43200_120` as the correct dataset. On this dataset, ROC-AUC = **0.837** (5 days local) — already beating the 0.79 baseline.
+7. **Correct DTU evaluation dataset:** We had been evaluating on `600_99999999_0` (unfiltered, no resampling). Cross-referencing the baseline paper parameters (10 min minimum, 12h max, 120s resampling) with the pickle metadata identified `600_43200_120` as the correct dataset. On this dataset: ROC-AUC = 0.8377 - beating the 0.79 baseline.
 
 ### AI Interaction - CW 23
 

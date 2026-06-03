@@ -55,9 +55,6 @@ python "${BASE}/code/main.py" \
     --dtu_pkl          "${BASE}/data/dtu/data_AIS_Custom_13122021_13122021_CarFisHigMilPasPleSaiTan_600_43200_120.pkl" \
     --model_dir        "${BASE}/results/models" \
     --results_dir      "${BASE}/results/output" \
-    --batch_size       128 \
-    --threshold_method "percentile" \
-    --epochs           300 \
 
 echo ""
 echo "=============================================="
