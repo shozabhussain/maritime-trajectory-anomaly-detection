@@ -19,17 +19,17 @@ from train import calibrate_threshold, train
 # region Config
 
 DEFAULT_AIS_CSV_PATHS: list[str] = [
-    "C:/Users/mastm/Downloads/aisdk-2021-12/aisdk-2021-12-13.csv"
+    "C:/Users/mastm/Downloads/aisdk-2021-12/aisdk-2021-12-01.csv",
+    "C:/Users/mastm/Downloads/aisdk-2021-12/aisdk-2021-12-02.csv",
+    "C:/Users/mastm/Downloads/aisdk-2021-12/aisdk-2021-12-03.csv",
+    "C:/Users/mastm/Downloads/aisdk-2021-12/aisdk-2021-12-04.csv",
+    "C:/Users/mastm/Downloads/aisdk-2021-12/aisdk-2021-12-05.csv",
 ]
 
-DEFAULT_DTU_DATA_PKL = (
-    "C:/Users/mastm/Downloads/DS Validation Data/"
-    "data_AIS_Custom_13122021_13122021_CarFisHigMilPasPleSaiTan_600_99999999_0.pkl"
-)
+DEFAULT_DTU_DATA_PKL = "data/dtu/data_AIS_Custom_13122021_13122021_CarFisHigMilPasPleSaiTan_600_43200_120.pkl"
 
 MODEL_DIR = "models"
 RESULTS_DIR = "results"
-SCALER_PATH: str = os.path.join(MODEL_DIR, "scaler.pkl")
 
 # endregion
 
@@ -39,7 +39,7 @@ SCALER_PATH: str = os.path.join(MODEL_DIR, "scaler.pkl")
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Maritime Anomaly Detection — LSTM Autoencoder Pipeline"
+        description="Maritime Anomaly Detection - LSTM Autoencoder Pipeline"
     )
 
     # Paths
@@ -52,18 +52,22 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--dtu_pkl",
         default=DEFAULT_DTU_DATA_PKL,
-        metavar="PATH",
+        metavar="FILE",
     )
+    parser.add_argument("--model_dir", default=MODEL_DIR, metavar="DIR")
+    parser.add_argument("--results_dir", default=RESULTS_DIR, metavar="DIR")
 
     # Hyperparameters
-    parser.add_argument("--hidden_dim", type=int, default=64, metavar="N")
-    parser.add_argument("--latent_dim", type=int, default=32, metavar="N")
-    parser.add_argument("--num_layers", type=int, default=2, metavar="N")
-    parser.add_argument("--dropout", type=float, default=0.2, metavar="F")
-    parser.add_argument("--epochs", type=int, default=100, metavar="N")
-    parser.add_argument("--batch_size", type=int, default=64, metavar="N")
-    parser.add_argument("--lr", type=float, default=1e-3, metavar="F")
-    parser.add_argument("--patience", type=int, default=10, metavar="N")
+    parser.add_argument("--hidden_size", type=int, default=64, metavar="N")
+    parser.add_argument("--latent_size", type=int, default=3, metavar="N")
+    parser.add_argument("--num_layers", type=int, default=1, metavar="N")
+    parser.add_argument("--dropout", type=float, default=0.0, metavar="F")
+    parser.add_argument("--epochs", type=int, default=150, metavar="N")
+    parser.add_argument("--batch_size", type=int, default=32, metavar="N")
+    parser.add_argument("--lr", type=float, default=1e-4, metavar="F")
+    parser.add_argument("--patience", type=int, default=20, metavar="N")
+    parser.add_argument("--weight_decay", type=float, default=1e-5, metavar="F")
+    parser.add_argument("--val_split", type=float, default=0.1, metavar="F")
     parser.add_argument(
         "--threshold_method",
         default="mahalanobis",
@@ -95,7 +99,7 @@ def _save_results(results: dict, path: str) -> None:
     }
     with open(path, "w") as f:
         json.dump(serialisable, f, indent=2)
-    print(f"Results saved → {path}")
+    print(f"Results saved -> {path}")
 
 
 # endregion
@@ -117,11 +121,14 @@ else:
 
 DTU_DATA_PKL: str = args.dtu_pkl
 THRESHOLD_METHOD: str = args.threshold_method
+MODEL_DIR = args.model_dir
+RESULTS_DIR = args.results_dir
+SCALER_PATH: str = os.path.join(MODEL_DIR, "scaler.pkl")
 
 HP = dict(
-    input_dim=len(FEATURES),
-    hidden_dim=args.hidden_dim,
-    latent_dim=args.latent_dim,
+    input_size=len(FEATURES),
+    hidden_size=args.hidden_size,
+    latent_size=args.latent_size,
     seq_len=SEQ_LEN,
     num_layers=args.num_layers,
     dropout=args.dropout,
@@ -131,8 +138,8 @@ TRAIN_KWARGS = dict(
     epochs=args.epochs,
     batch_size=args.batch_size,
     lr=args.lr,
-    weight_decay=1e-5,
-    val_split=0.1,
+    weight_decay=args.weight_decay,
+    val_split=args.val_split,
     patience=args.patience,
     checkpoint_dir=MODEL_DIR,
 )
