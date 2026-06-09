@@ -16,7 +16,7 @@ import torch
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 
-from evaluate import get_preprocessed_dtu_dataset
+from evaluate import get_preprocessed_dtu_dataset, load_dtu_raw_latlon
 from explain import MODEL_FEATURES, explain_one, make_callables
 from model import LSTMAE
 
@@ -76,6 +76,8 @@ def main():
     assert meta["hp"]["input_size"] == len(MODEL_FEATURES)
 
     x_dtu, masks_dtu, y_true = get_preprocessed_dtu_dataset(str(DTU_PKL), scaler)
+    raw_latlon = load_dtu_raw_latlon(str(DTU_PKL))
+    assert raw_latlon.shape[:2] == x_dtu.shape[:2], (raw_latlon.shape, x_dtu.shape)
 
     x_t = torch.tensor(x_dtu, dtype=torch.float32)
     m_t = torch.tensor(masks_dtu, dtype=torch.bool)
@@ -99,6 +101,7 @@ def main():
             x=x_dtu[idx], mask=masks_dtu[idx],
             traj_id=f"dtu_{idx}_{label}", threshold=threshold,
             predict_fn=predict_fn, score_fn=score_fn,
+            raw_latlon=raw_latlon[idx],
             use_shap=False,
         )
         print(json.dumps(exp.to_operator_payload(), indent=2))

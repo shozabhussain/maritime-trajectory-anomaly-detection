@@ -205,6 +205,7 @@ def summarize(when_start, when_end, where_lat, where_lon, why, top_k=2):
 
 def explain_one(*, x, mask, traj_id, threshold, predict_fn, score_fn,
                 feature_names=MODEL_FEATURES, operator_groups=OPERATOR_GROUPS,
+                raw_latlon=None,
                 use_shap=False, shap_model=None, shap_background=None, device="cpu"):
     """Build a TrajectoryExplanation for one trajectory."""
     x_t = torch.tensor(x[None], dtype=torch.float32, device=device)
@@ -232,10 +233,14 @@ def explain_one(*, x, mask, traj_id, threshold, predict_fn, score_fn,
         feat_shap = feature_contributions_from_shap(shap_vals, mask, feature_names)
         why_shap = aggregate_to_operator_features(feat_shap, operator_groups)
 
-    # Position at the peak. Model no longer ingests lat/lon directly — caller
-    # must thread raw track coordinates separately (handled in a follow-up).
+    # Position at the peak. Preference order: raw lat/lon supplied by the
+    # caller (model no longer ingests them), then lat/lon-in-features fallback
+    # for older feature sets, then NaN.
     peak_t = int((when_start + when_end) // 2)
-    if "lat" in feature_names and "lon" in feature_names:
+    if raw_latlon is not None:
+        where_lat = float(raw_latlon[peak_t, 0])
+        where_lon = float(raw_latlon[peak_t, 1])
+    elif "lat" in feature_names and "lon" in feature_names:
         where_lat = float(x[peak_t, feature_names.index("lat")])
         where_lon = float(x[peak_t, feature_names.index("lon")])
     else:
@@ -264,6 +269,7 @@ def explain_one(*, x, mask, traj_id, threshold, predict_fn, score_fn,
 
 def explain_batch(*, X, masks, traj_ids, threshold, predict_fn, score_fn,
                   feature_names=MODEL_FEATURES, operator_groups=OPERATOR_GROUPS,
+                  raw_latlons=None,
                   use_shap=False, shap_model=None, shap_background=None, device="cpu"):
     """Run explain_one over a batch of trajectories."""
     out = []
@@ -272,6 +278,7 @@ def explain_batch(*, X, masks, traj_ids, threshold, predict_fn, score_fn,
             x=X[i], mask=masks[i], traj_id=tid, threshold=threshold,
             predict_fn=predict_fn, score_fn=score_fn,
             feature_names=feature_names, operator_groups=operator_groups,
+            raw_latlon=None if raw_latlons is None else raw_latlons[i],
             use_shap=use_shap, shap_model=shap_model,
             shap_background=shap_background, device=device,
         ))
