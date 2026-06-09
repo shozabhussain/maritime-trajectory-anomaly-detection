@@ -1,6 +1,6 @@
 import pickle
 import numpy as np
-from sklearn.preprocessing import MinMaxScaler
+from sklearn.preprocessing import StandardScaler
 import torch
 from sklearn.metrics import (
     average_precision_score,
@@ -14,7 +14,10 @@ from sklearn.metrics import (
 )
 
 from model import LSTMAE
-from preprocessing import FEATURES, pad_or_truncate
+from preprocessing import (
+    FEATURES,
+    pad_or_truncate,
+)
 
 BASELINE_AUC = 0.79
 
@@ -23,7 +26,7 @@ BASELINE_AUC = 0.79
 
 
 def get_preprocessed_dtu_dataset(
-    pkl_path: str, scaler: MinMaxScaler
+    pkl_path: str, scaler: StandardScaler
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     # The file stores N trajectories as N sequentially pickled dicts.
     # A single pickle.load() only returns the first one; loop until EOFError.
@@ -43,15 +46,28 @@ def get_preprocessed_dtu_dataset(
 
     trajectories, labels = [], []
     for i, track in enumerate(tracks):
-        lat = np.array(track["lat"], dtype=np.float32)
-        lon = np.array(track["lon"], dtype=np.float32)
         sog = np.array(track["speed"], dtype=np.float32)
         cog_raw = np.array(track["course"], dtype=np.float32)
+
+        heading_raw = np.array(track.get("heading", cog_raw), dtype=np.float32)
+        heading_raw = np.where(heading_raw == 511, np.nan, heading_raw)
 
         cog_sin = np.sin(np.deg2rad(cog_raw))
         cog_cos = np.cos(np.deg2rad(cog_raw))
 
-        seq = np.stack([lat, lon, sog, cog_sin, cog_cos], axis=1)
+        heading_sin = np.sin(np.deg2rad(heading_raw))
+        heading_cos = np.cos(np.deg2rad(heading_raw))
+        heading_sin = np.where(np.isnan(heading_sin), cog_sin, heading_sin)
+        heading_cos = np.where(np.isnan(heading_cos), cog_cos, heading_cos)
+
+        rot = np.diff(cog_raw, prepend=cog_raw[0])
+        rot = ((rot + 180) % 360) - 180
+
+        acc = np.diff(sog, prepend=sog[0])
+
+        seq = np.stack(
+            [sog, cog_sin, cog_cos, heading_sin, heading_cos, rot, acc], axis=1
+        )
         seq = np.nan_to_num(seq, nan=0.0)
         trajectories.append(seq)
         labels.append(int(outlier_labels[i]))
@@ -147,7 +163,7 @@ def evaluate(
 
 
 def _print_results(results: dict) -> None:
-    sep = "─" * 50
+    sep = "-" * 50
     print(f"\n{sep}")
     print(
         f"  Evaluation on DTU dataset (N={results['n_normal']+results['n_anomalies']})"
@@ -167,33 +183,33 @@ def _print_results(results: dict) -> None:
     hints = []
 
     if not results["beats_baseline"]:
-        hints.append("below baseline — fix the model before touching the threshold")
+        hints.append("below baseline - fix the model before touching the threshold")
 
     auc_gap = results["roc_auc"] - results["pr_auc"]
     if auc_gap > 0.15:
-        hints.append(f"ROC/PR gap {auc_gap:.2f} — too many FP on the rare class")
+        hints.append(f"ROC/PR gap {auc_gap:.2f} - too many FP on the rare class")
 
     if results["fn"] > 0 and results["fp"] == 0:
-        hints.append(f"threshold too high — missing {results['fn']} anomalies")
+        hints.append(f"threshold too high - missing {results['fn']} anomalies")
     elif results["fp"] > 0 and results["fn"] == 0:
-        hints.append(f"threshold too low — {results['fp']} false alarms, no misses")
+        hints.append(f"threshold too low - {results['fp']} false alarms, no misses")
     elif results["fn"] > results["fp"] * 2:
         hints.append(
-            f"FN ({results['fn']}) >> FP ({results['fp']}) — lower the threshold"
+            f"FN ({results['fn']}) >> FP ({results['fp']}) - lower the threshold"
         )
     elif results["fp"] > results["fn"] * 2:
         hints.append(
-            f"FP ({results['fp']}) >> FN ({results['fn']}) — raise the threshold"
+            f"FP ({results['fp']}) >> FN ({results['fn']}) - raise the threshold"
         )
 
     if results["precision"] > 0 and results["recall"] > 0:
         if results["precision"] < 0.4 and results["recall"] > 0.7:
-            hints.append("catching most anomalies but too noisy — raise threshold")
+            hints.append("catching most anomalies but too noisy - raise threshold")
         elif results["recall"] < 0.4 and results["precision"] > 0.7:
-            hints.append("clean flags but missing too much — lower threshold")
+            hints.append("clean flags but missing too much - lower threshold")
 
     if results["f1"] == 0.0:
-        hints.append("F1=0, model flags nothing — run find_best_f1_threshold()")
+        hints.append("F1=0, model flags nothing - run find_best_f1_threshold()")
 
     if hints:
         print("  !  " + " | ".join(hints))
@@ -259,7 +275,7 @@ def full_evaluation(
     gap = best_thr - threshold
     direction = "raise" if gap > 0 else "lower"
     print(
-        f"Best-F1 threshold: {best_thr:.5f}  →  F1={best_f1:.4f}  (calibrated: {threshold:.5f}, {direction} by {abs(gap):.5f})"
+        f"Best-F1 threshold: {best_thr:.5f}  ->  F1={best_f1:.4f}  (calibrated: {threshold:.5f}, {direction} by {abs(gap):.5f})"
     )
 
     feat_errs = compute_feature_errors(model, x_dtu, masks_dtu, feature_names, device)

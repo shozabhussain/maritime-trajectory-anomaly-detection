@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from sklearn.preprocessing import MinMaxScaler
+from sklearn.preprocessing import StandardScaler
 
 # region Constants
 
@@ -13,6 +13,7 @@ MIN_SOG_KN = 0.5  # below this vessel is effectively stationary
 GAP_THRESHOLD_MIN = 15
 MIN_TRAJ_LEN_MIN = 10
 MAX_TRAJ_LEN_HOURS = 12
+MIN_POINTS_AFTER_RESAMPLE = 5
 
 # Fixed sequence length fed to the model (steps × features).
 # At 2-min resampling: 150 steps ≈ 5 h, covering the DTU dataset median.
@@ -21,7 +22,9 @@ SEQ_LEN = 150
 # Sliding window stride for training sequences
 STRIDE = SEQ_LEN // 2
 
-FEATURES = ["lat", "lon", "sog", "cog_sin", "cog_cos"]
+PASSIVE_NAV_STATUS = {"At anchor", "Moored"}
+
+FEATURES = ["sog", "cog_sin", "cog_cos", "heading_sin", "heading_cos", "rot", "acc"]
 
 # endregion
 
@@ -37,6 +40,7 @@ def load_ais_csv(path: str) -> pd.DataFrame:
             "Longitude": "lon",
             "SOG": "sog",
             "COG": "cog",
+            "Heading": "heading",
             "Navigational status": "nav_status",
         },
         inplace=True,
@@ -49,6 +53,7 @@ def load_ais_csv(path: str) -> pd.DataFrame:
         "lon",
         "sog",
         "cog",
+        "heading",
         "nav_status",
     ]
     return df[keep_cols]
@@ -63,23 +68,29 @@ def load_multiple_csvs(paths: list[str]) -> pd.DataFrame:
 # region Filtering
 
 
-def filter_vessel_speed(df: pd.DataFrame) -> pd.DataFrame:
+def filter_stationary_vessels(df: pd.DataFrame) -> pd.DataFrame:
+    df = df[~df["nav_status"].isin(PASSIVE_NAV_STATUS)]
     df = df[df["sog"] >= MIN_SOG_KN]
     return df
 
 
 def filter_region(df: pd.DataFrame) -> pd.DataFrame:
-    return df[
+    df = df[
         df["lat"].between(ROI["lat_min"], ROI["lat_max"])
         & df["lon"].between(ROI["lon_min"], ROI["lon_max"])
     ]
+    df.drop(columns=["lat", "lon"], inplace=True)
+    return df
 
 
 def remove_noise_and_invalid_rows(df: pd.DataFrame) -> pd.DataFrame:
     df = df[df["sog"] <= MAX_SOG_KN]
     df = df[df["cog"].between(0.0, 360.0)]
 
-    df = df.dropna(subset=["lat", "lon", "sog", "cog"])
+    df = df[df["heading"].between(0.0, 360.0) | (df["heading"] == 511)].copy()
+    df["heading"] = df["heading"].replace(511, np.nan)
+
+    df = df.dropna(subset=["sog", "cog"])
     df.drop_duplicates(subset=["mmsi", "timestamp"], inplace=True)
 
     return df
@@ -130,11 +141,11 @@ def segment_trajectories(
 
 def _resample_trajectory(group: pd.DataFrame) -> pd.DataFrame:
     g = group.set_index("timestamp").sort_index()
-    g = g[["lat", "lon", "sog", "cog"]]
+    g = g[["sog", "cog", "heading"]]
 
     g = g.resample(RESAMPLE_FREQ).mean()
     g = g.interpolate(method="linear", limit=5)
-    g = g.dropna()
+    g = g.dropna(subset=["sog", "cog"])
 
     g["mmsi"] = group["mmsi"].iloc[0]
     g["traj_uid"] = group.name
@@ -143,11 +154,15 @@ def _resample_trajectory(group: pd.DataFrame) -> pd.DataFrame:
 
 
 def resample_all(df: pd.DataFrame) -> pd.DataFrame:
-    return (
+    df_resampled = (
         df.groupby("traj_uid", group_keys=False)
         .apply(_resample_trajectory, include_groups=False)
         .reset_index(drop=True)
     )
+
+    counts = df_resampled.groupby("traj_uid").size()
+    valid = counts[counts >= MIN_POINTS_AFTER_RESAMPLE].index
+    return df_resampled[df_resampled["traj_uid"].isin(valid)]
 
 
 # endregion
@@ -155,12 +170,30 @@ def resample_all(df: pd.DataFrame) -> pd.DataFrame:
 # region Feature engineering
 
 
-def encode_circular_features(df: pd.DataFrame) -> pd.DataFrame:
-    rad = np.deg2rad(df["cog"])
-    df["cog_sin"] = np.sin(rad)
-    df["cog_cos"] = np.cos(rad)
+def compute_kinematic_derivatives(df: pd.DataFrame) -> pd.DataFrame:
+    rot = df.groupby("traj_uid")["cog"].diff()
 
-    df.drop(columns=["cog"], inplace=True)
+    # Normalize
+    rot = ((rot + 180) % 360) - 180
+    df["rot"] = rot.fillna(0.0)
+
+    df["acc"] = df.groupby("traj_uid")["sog"].diff().fillna(0.0)
+
+    return df
+
+
+def encode_circular_features(df: pd.DataFrame) -> pd.DataFrame:
+    for col in ["cog", "heading"]:
+        if col in df.columns:
+            rad = np.deg2rad(df[col])
+            df[f"{col}_sin"] = np.sin(rad)
+            df[f"{col}_cos"] = np.cos(rad)
+    df.drop(columns=["cog", "heading"], inplace=True, errors="ignore")
+
+    if df["heading_sin"].isna().any():
+        df["heading_sin"] = df["heading_sin"].fillna(df["cog_sin"])
+        df["heading_cos"] = df["heading_cos"].fillna(df["cog_cos"])
+
     return df
 
 
@@ -169,8 +202,8 @@ def encode_circular_features(df: pd.DataFrame) -> pd.DataFrame:
 # region Normalisation + Sequence construction
 
 
-def fit_scaler(df: pd.DataFrame) -> MinMaxScaler:
-    scaler = MinMaxScaler()
+def fit_scaler(df: pd.DataFrame) -> StandardScaler:
+    scaler = StandardScaler()
     df[FEATURES] = scaler.fit_transform(df[FEATURES])
     return scaler
 
@@ -200,7 +233,7 @@ def build_sequences(
         T = len(seq)
 
         if T < SEQ_LEN:
-            # Too short for a full window — pad and keep as single sequence
+            # Too short for a full window - pad and keep as single sequence
             s, m = pad_or_truncate(seq)
             seqs.append(s)
             masks.append(m)
@@ -223,14 +256,14 @@ def build_sequences(
 
 def run_preprocessing_pipeline(
     csv_paths: list[str],
-) -> tuple[np.ndarray, np.ndarray, list[str], MinMaxScaler]:
+) -> tuple[np.ndarray, np.ndarray, list[str], StandardScaler]:
 
     print("Loading CSVs …")
     df = load_multiple_csvs(csv_paths)
     print(f"Raw records: {len(df):,}")
 
     df = filter_region(df)
-    df = filter_vessel_speed(df)
+    df = filter_stationary_vessels(df)
     df = remove_noise_and_invalid_rows(df)
     print(f"Trajectories after filtering: {len(df):,}")
 
@@ -240,6 +273,7 @@ def run_preprocessing_pipeline(
     df = resample_all(df)
     print(f"Trajectories after resampling: {df['traj_uid'].nunique():,}")
 
+    df = compute_kinematic_derivatives(df)
     df = encode_circular_features(df)
 
     scaler = fit_scaler(df)

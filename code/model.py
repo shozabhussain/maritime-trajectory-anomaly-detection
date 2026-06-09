@@ -42,23 +42,31 @@ class Decoder(nn.Module):
         super(Decoder, self).__init__()
         self.seq_len = seq_len
 
-        self.fc_in = nn.Linear(in_features=latent_size, out_features=hidden_size)
+        # Input: previous timestep features + latent context
         self.lstm_dec = nn.LSTM(
-            input_size=hidden_size,
+            input_size=output_size + latent_size,
             hidden_size=hidden_size,
             num_layers=num_layers,
             dropout=dropout,
             batch_first=True,
         )
         self.fc = nn.Linear(in_features=hidden_size, out_features=output_size)
-        self.act = nn.Sigmoid()
 
-    def forward(self, z: torch.Tensor):
-        # z: (batch, latent_size) → (batch, seq_len, hidden_size)
-        z = self.fc_in(z).unsqueeze(1).repeat(1, self.seq_len, 1)
-        dec_out, _ = self.lstm_dec(z)
+    def forward(self, z: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
+        batch_size = z.size(0)
+
+        # Shift x right by one step: [zeros, x[0], x[1], ..., x[T-2]]
+        start = torch.zeros(batch_size, 1, x.size(2), device=z.device)
+        shifted = torch.cat([start, x[:, :-1, :]], dim=1)
+
+        # Expand latent to all timesteps: (batch, latent) -> (batch, seq_len, latent)
+        z_expanded = z.unsqueeze(1).expand(-1, self.seq_len, -1)
+
+        # Concat shifted input with latent context at each timestep
+        dec_input = torch.cat([shifted, z_expanded], dim=-1)
+
+        dec_out, _ = self.lstm_dec(dec_input)
         dec_out = self.fc(dec_out)
-        dec_out = self.act(dec_out)
 
         return dec_out
 
@@ -92,8 +100,8 @@ class LSTMAE(nn.Module):
         )
 
     def forward(self, x):
-        x_enc = self.encoder(x)
-        x_dec = self.decoder(x_enc)
+        z = self.encoder(x)
+        x_dec = self.decoder(z, x)
 
         return x_dec
 
@@ -125,7 +133,7 @@ class LSTMAE(nn.Module):
 
         if mask is not None:
             w = mask.unsqueeze(-1).float()
-            scores = (error * w).sum(dim=(1, 2))
+            scores = (error * w).sum(dim=1)
             counts = w.sum(dim=1).clamp(min=1.0)
             scores = scores / counts
         else:

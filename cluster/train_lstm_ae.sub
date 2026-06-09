@@ -11,6 +11,7 @@ universe                = docker
 docker_image            = pytorch/pytorch:2.2.0-cuda12.1-cudnn8-runtime
 
 executable              = $ENV(HOME)/data-science/cluster/run_training.sh
+initialdir              = /home/dsbwl26_team013/data-science/cluster
 
 output                  = logs/train.$(ClusterId).$(ProcId).out
 error                   = logs/train.$(ClusterId).$(ProcId).err
