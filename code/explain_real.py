@@ -2,9 +2,12 @@
 Test explain.py on real data: the trained LSTM-AE and the DTU evaluation set.
 
 Picks a few interesting trajectories (top-scoring overall, top-ranked
-anomalies, lowest-scoring normals) and prints their explanations.
+anomalies, lowest-scoring normals) and prints their explanations. Pass
+--shap to also compute GradientExplainer attributions and compare them
+to reconstruction-share attribution side by side.
 """
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -69,7 +72,38 @@ def pick_trajectories(scores, y_true, n_each=3):
     return out
 
 
+def build_shap_background(x_dtu, y_true, n=20, seed=0):
+    """Background set for GradientExplainer: a sample of labelled-normal DTU rows."""
+    rng = np.random.default_rng(seed)
+    norm_idx = np.where(y_true == 0)[0]
+    chosen = rng.choice(norm_idx, size=min(n, len(norm_idx)), replace=False)
+    return torch.tensor(x_dtu[chosen], dtype=torch.float32)
+
+
+def _print_attribution_comparison(exp):
+    """Side-by-side per-group share for recon vs SHAP, plus top-group agreement."""
+    recon, shap = exp.why_recon, exp.why_shap
+    keys = list(recon.keys())
+    width = max(len(k) for k in keys)
+    print(f"  {'group':<{width}}  recon%   shap%")
+    for k in keys:
+        r = recon[k] * 100
+        s = shap[k] * 100
+        print(f"  {k:<{width}}  {r:6.1f}  {s:6.1f}")
+    top_recon = max(recon, key=recon.get)
+    top_shap = max(shap, key=shap.get)
+    agree = "AGREE" if top_recon == top_shap else "DISAGREE"
+    print(f"  top: recon={top_recon}  shap={top_shap}  -> {agree}")
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--shap", action="store_true",
+                        help="Also compute GradientExplainer SHAP attributions and compare.")
+    parser.add_argument("--shap_bg", type=int, default=20,
+                        help="Background set size for GradientExplainer.")
+    args = parser.parse_args()
+
     model, scaler, meta = load_artifacts()
     threshold = float(meta["threshold"])
     print(f"Model: input={meta['hp']['input_size']}  seq_len={meta['hp']['seq_len']}  threshold={threshold:.4f}")
@@ -93,6 +127,12 @@ def main():
 
     predict_fn, score_fn = make_callables(model)
 
+    shap_background = (
+        build_shap_background(x_dtu, y_true, n=args.shap_bg) if args.shap else None
+    )
+    if args.shap:
+        print(f"SHAP background: {tuple(shap_background.shape)}\n")
+
     print("=" * 78)
     for idx in picks:
         label = "ANOMALY" if y_true[idx] == 1 else "normal"
@@ -102,9 +142,11 @@ def main():
             traj_id=f"dtu_{idx}_{label}", threshold=threshold,
             predict_fn=predict_fn, score_fn=score_fn,
             raw_latlon=raw_latlon[idx],
-            use_shap=False,
+            use_shap=args.shap, shap_model=model, shap_background=shap_background,
         )
         print(json.dumps(exp.to_operator_payload(), indent=2))
+        if args.shap:
+            _print_attribution_comparison(exp)
         print("-" * 78)
 
     assert scores.max() > scores.min()

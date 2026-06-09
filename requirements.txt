@@ -1,0 +1,18 @@
+# Maritime Anomaly Detection (H7+H8) — runtime dependencies.
+# Tested on Python 3.10. sklearn 1.8+ would require Python >=3.11.
+
+# Core numerics + dataframes
+numpy>=2.0,<3
+pandas>=2.2,<3
+scipy>=1.11
+
+# ML stack
+scikit-learn>=1.7,<1.8
+torch>=2.0
+joblib>=1.3
+
+# H8: explainability
+shap>=0.46
+
+# Plots (notebooks + H8 visualisations)
+matplotlib>=3.8
