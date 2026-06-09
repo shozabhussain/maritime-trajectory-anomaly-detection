@@ -8,7 +8,6 @@
 
 - Ahmed Omema
 - Moritz Mast
-- Mukhriddin Turgunov
 - Shozab Hussain
 
 ## Topic ID
