@@ -1,7 +1,7 @@
 {
   "detection_context": {
     "threshold": 47.37343978881836,
-    "threshold_method": "mahalanobis",
+    "threshold_method": "gaussian_3sigma",
     "n_flagged": 3,
     "n_anomalies_dtu": 25,
     "n_trajectories_dtu": 521,
@@ -57,10 +57,10 @@
         "dynamics": 0.936
       },
       "why_shap": {
-        "speed": 0.038,
-        "course": 0.045,
-        "heading": 0.051,
-        "dynamics": 0.866
+        "speed": 0.037,
+        "course": 0.046,
+        "heading": 0.052,
+        "dynamics": 0.865
       },
       "summary": "Anomalous behavior between timesteps 27 and 32 near position (lat~55.00, lon~13.19). Primary contributing features: dynamics (94%), course (3%).",
       "dtu_label": "normal"
@@ -105,10 +105,10 @@
         "dynamics": 0.917
       },
       "why_shap": {
-        "speed": 0.01,
+        "speed": 0.009,
         "course": 0.051,
-        "heading": 0.056,
-        "dynamics": 0.884
+        "heading": 0.055,
+        "dynamics": 0.885
       },
       "summary": "Anomalous behavior between timesteps 2 and 7 near position (lat~54.86, lon~14.09). Primary contributing features: dynamics (92%), heading (4%).",
       "dtu_label": "normal"

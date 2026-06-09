@@ -1,6 +1,6 @@
 {
   "threshold": 47.37343978881836,
-  "threshold_method": "mahalanobis",
+  "threshold_method": "gaussian_3sigma",
   "hp": {
     "input_size": 7,
     "hidden_size": 64,
