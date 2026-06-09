@@ -181,6 +181,17 @@ def main() -> None:
         device=device,
     )
 
+    # Persist hyperparams + threshold for downstream consumers (H8: explain_real.py).
+    meta_path = os.path.join(MODEL_DIR, "meta.json")
+    with open(meta_path, "w") as f:
+        json.dump(
+            {"threshold": float(threshold),
+             "threshold_method": THRESHOLD_METHOD,
+             "hp": HP},
+            f, indent=2,
+        )
+    print(f"Model meta saved -> {meta_path}")
+
     # Evaluate
     print("Loading DTU evaluation dataset")
     x_dtu, masks_dtu, y_true = get_preprocessed_dtu_dataset(
