@@ -301,6 +301,41 @@ def verify_faithfulness(*, x, mask, predict_fn, score_fn,
     }
 
 
+def actionability_score(payload):
+    """Operator-trust proxy: how many of the four questions an operator needs
+    to act on an alert does the payload actually answer?
+
+    Q1 what:  is there an alert?           -> payload has flagged=True
+    Q2 when:  at which timesteps?          -> payload has a non-trivial 'when'
+    Q3 where: at which lat/lon?            -> payload has finite 'where' coords
+    Q4 why:   which behaviour aspect?      -> payload has a non-empty 'why' dict
+
+    A score-only output answers only Q1 (0.25); a full structured explanation
+    answers all four (1.00). Used as the H8 actionability comparison between
+    Condition A (score only) and Condition B (full explanation).
+    """
+    checks = {}
+
+    checks["what"] = bool(payload.get("flagged", False))
+
+    when = payload.get("when")
+    checks["when"] = bool(when) and "-" in str(when)
+
+    where = payload.get("where") or {}
+    lat, lon = where.get("lat"), where.get("lon")
+    checks["where"] = (
+        lat is not None and lon is not None
+        and not (isinstance(lat, float) and np.isnan(lat))
+        and not (isinstance(lon, float) and np.isnan(lon))
+    )
+
+    why = payload.get("why") or {}
+    checks["why"] = isinstance(why, dict) and len(why) > 0 and sum(why.values()) > 0
+
+    score = sum(1 for v in checks.values() if v) / len(checks)
+    return {"score": score, "checks": checks}
+
+
 def explain_batch(*, X, masks, traj_ids, threshold, predict_fn, score_fn,
                   feature_names=MODEL_FEATURES, operator_groups=OPERATOR_GROUPS,
                   raw_latlons=None,

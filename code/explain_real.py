@@ -20,7 +20,9 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 
 from evaluate import get_preprocessed_dtu_dataset, load_dtu_raw_latlon
-from explain import MODEL_FEATURES, explain_one, make_callables, verify_faithfulness
+from explain import (
+    MODEL_FEATURES, actionability_score, explain_one, make_callables, verify_faithfulness,
+)
 from model import LSTMAE
 
 
@@ -235,6 +237,51 @@ def main():
         }
     else:
         results["attribution_agreement"] = None
+
+    # Operator-trust proxy: actionability checklist across flagged trajectories.
+    # Condition A = score only.  Condition B = full structured explanation.
+    flagged_idx = np.where(scores > threshold)[0]
+    print(f"\n{'=' * 78}\nActionability (operator-trust proxy) over flagged trajectories ({len(flagged_idx)})")
+    per_traj_act = []
+    a_total, b_total = 0.0, 0.0
+    for idx in flagged_idx:
+        # Build both payloads from the same explanation object.
+        use_shap_here = args.shap
+        exp = explain_one(
+            x=x_dtu[idx], mask=masks_dtu[idx],
+            traj_id=f"dtu_{idx}", threshold=threshold,
+            predict_fn=predict_fn, score_fn=score_fn,
+            raw_latlon=raw_latlon[idx],
+            use_shap=use_shap_here, shap_model=model, shap_background=shap_background,
+        )
+        a_score = actionability_score(exp.to_score_only_payload())
+        b_score = actionability_score(exp.to_operator_payload())
+        a_total += a_score["score"]
+        b_total += b_score["score"]
+        per_traj_act.append({
+            "idx": int(idx),
+            "score_only": a_score,
+            "full_explanation": b_score,
+        })
+        print(f"  #{idx}  score_only={a_score['score']:.2f}  full={b_score['score']:.2f}")
+
+    n_flag = max(len(flagged_idx), 1)
+    a_mean = a_total / n_flag
+    b_mean = b_total / n_flag
+    ratio = (b_mean / a_mean) if a_mean > 0 else None
+    print(f"\nMean actionability:  score-only={a_mean:.3f}   full-explanation={b_mean:.3f}")
+    if ratio is not None:
+        print(f"Ratio (full / score-only): {ratio:.2f}x")
+
+    results["operator_trust_proxy"] = {
+        "metric": "actionability_checklist",
+        "questions": ["what", "when", "where", "why"],
+        "n_flagged": int(len(flagged_idx)),
+        "mean_score_only": a_mean,
+        "mean_full_explanation": b_mean,
+        "ratio": ratio,
+        "per_trajectory": per_traj_act,
+    }
 
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)

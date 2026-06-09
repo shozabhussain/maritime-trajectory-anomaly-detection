@@ -58,9 +58,9 @@
       },
       "why_shap": {
         "speed": 0.037,
-        "course": 0.046,
-        "heading": 0.052,
-        "dynamics": 0.865
+        "course": 0.047,
+        "heading": 0.055,
+        "dynamics": 0.862
       },
       "summary": "Anomalous behavior between timesteps 27 and 32 near position (lat~55.00, lon~13.19). Primary contributing features: dynamics (94%), course (3%).",
       "dtu_label": "normal"
@@ -84,7 +84,7 @@
         "speed": 0.024,
         "course": 0.051,
         "heading": 0.046,
-        "dynamics": 0.879
+        "dynamics": 0.878
       },
       "summary": "Anomalous behavior between timesteps 82 and 87 near position (lat~55.01, lon~13.19). Primary contributing features: dynamics (92%), heading (4%).",
       "dtu_label": "normal"
@@ -106,7 +106,7 @@
       },
       "why_shap": {
         "speed": 0.009,
-        "course": 0.051,
+        "course": 0.05,
         "heading": 0.055,
         "dynamics": 0.885
       },
@@ -254,6 +254,84 @@
         "top_recon": "dynamics",
         "top_shap": "dynamics",
         "agree": true
+      }
+    ]
+  },
+  "operator_trust_proxy": {
+    "metric": "actionability_checklist",
+    "questions": [
+      "what",
+      "when",
+      "where",
+      "why"
+    ],
+    "n_flagged": 3,
+    "mean_score_only": 0.25,
+    "mean_full_explanation": 1.0,
+    "ratio": 4.0,
+    "per_trajectory": [
+      {
+        "idx": 153,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 217,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 219,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
       }
     ]
   }
