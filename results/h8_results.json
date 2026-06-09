@@ -1,0 +1,260 @@
+{
+  "detection_context": {
+    "threshold": 47.37343978881836,
+    "threshold_method": "mahalanobis",
+    "n_flagged": 3,
+    "n_anomalies_dtu": 25,
+    "n_trajectories_dtu": 521,
+    "score_min": 0.02208106219768524,
+    "score_max": 61.067298889160156,
+    "score_mean": 4.155994415283203
+  },
+  "faithfulness": {
+    "n_checked": 3,
+    "all_passed": true,
+    "max_abs_deviation": 1.1444091796875e-05,
+    "per_trajectory": [
+      {
+        "idx": 217,
+        "score_model": 61.067298889160156,
+        "contribs_sum": 61.06729507446289,
+        "abs_deviation": 3.814697265625e-06,
+        "score_match": true,
+        "shares_sum_to_1": true
+      },
+      {
+        "idx": 219,
+        "score_model": 52.05160140991211,
+        "contribs_sum": 52.051612854003906,
+        "abs_deviation": 1.1444091796875e-05,
+        "score_match": true,
+        "shares_sum_to_1": true
+      },
+      {
+        "idx": 153,
+        "score_model": 47.61439895629883,
+        "contribs_sum": 47.6143913269043,
+        "abs_deviation": 7.62939453125e-06,
+        "score_match": true,
+        "shares_sum_to_1": true
+      }
+    ]
+  },
+  "example_payloads": [
+    {
+      "traj_id": "dtu_217_normal",
+      "score": 61.0673,
+      "flagged": true,
+      "when": "timesteps 27-32",
+      "where": {
+        "lat": 55.005,
+        "lon": 13.194
+      },
+      "why": {
+        "speed": 0.007,
+        "course": 0.028,
+        "heading": 0.028,
+        "dynamics": 0.936
+      },
+      "why_shap": {
+        "speed": 0.038,
+        "course": 0.045,
+        "heading": 0.051,
+        "dynamics": 0.866
+      },
+      "summary": "Anomalous behavior between timesteps 27 and 32 near position (lat~55.00, lon~13.19). Primary contributing features: dynamics (94%), course (3%).",
+      "dtu_label": "normal"
+    },
+    {
+      "traj_id": "dtu_219_normal",
+      "score": 52.0516,
+      "flagged": true,
+      "when": "timesteps 82-87",
+      "where": {
+        "lat": 55.005,
+        "lon": 13.186
+      },
+      "why": {
+        "speed": 0.006,
+        "course": 0.035,
+        "heading": 0.036,
+        "dynamics": 0.922
+      },
+      "why_shap": {
+        "speed": 0.024,
+        "course": 0.051,
+        "heading": 0.046,
+        "dynamics": 0.879
+      },
+      "summary": "Anomalous behavior between timesteps 82 and 87 near position (lat~55.01, lon~13.19). Primary contributing features: dynamics (92%), heading (4%).",
+      "dtu_label": "normal"
+    },
+    {
+      "traj_id": "dtu_153_normal",
+      "score": 47.6144,
+      "flagged": true,
+      "when": "timesteps 2-7",
+      "where": {
+        "lat": 54.855,
+        "lon": 14.09
+      },
+      "why": {
+        "speed": 0.004,
+        "course": 0.039,
+        "heading": 0.04,
+        "dynamics": 0.917
+      },
+      "why_shap": {
+        "speed": 0.01,
+        "course": 0.051,
+        "heading": 0.056,
+        "dynamics": 0.884
+      },
+      "summary": "Anomalous behavior between timesteps 2 and 7 near position (lat~54.86, lon~14.09). Primary contributing features: dynamics (92%), heading (4%).",
+      "dtu_label": "normal"
+    },
+    {
+      "traj_id": "dtu_512_ANOMALY",
+      "score": 38.3574,
+      "flagged": false,
+      "when": "timesteps 29-34",
+      "where": {
+        "lat": 55.375,
+        "lon": 14.095
+      },
+      "why": {
+        "speed": 0.007,
+        "course": 0.033,
+        "heading": 0.032,
+        "dynamics": 0.928
+      },
+      "why_shap": null,
+      "summary": "Anomalous behavior between timesteps 29 and 34 near position (lat~55.37, lon~14.09). Primary contributing features: dynamics (93%), course (3%).",
+      "dtu_label": "ANOMALY"
+    },
+    {
+      "traj_id": "dtu_515_ANOMALY",
+      "score": 36.6661,
+      "flagged": false,
+      "when": "timesteps 15-20",
+      "where": {
+        "lat": 55.244,
+        "lon": 14.224
+      },
+      "why": {
+        "speed": 0.002,
+        "course": 0.048,
+        "heading": 0.049,
+        "dynamics": 0.901
+      },
+      "why_shap": null,
+      "summary": "Anomalous behavior between timesteps 15 and 20 near position (lat~55.24, lon~14.22). Primary contributing features: dynamics (90%), heading (5%).",
+      "dtu_label": "ANOMALY"
+    },
+    {
+      "traj_id": "dtu_509_ANOMALY",
+      "score": 35.575,
+      "flagged": false,
+      "when": "timesteps 40-45",
+      "where": {
+        "lat": 55.23,
+        "lon": 14.245
+      },
+      "why": {
+        "speed": 0.001,
+        "course": 0.048,
+        "heading": 0.048,
+        "dynamics": 0.902
+      },
+      "why_shap": null,
+      "summary": "Anomalous behavior between timesteps 40 and 45 near position (lat~55.23, lon~14.25). Primary contributing features: dynamics (90%), course (5%).",
+      "dtu_label": "ANOMALY"
+    },
+    {
+      "traj_id": "dtu_288_normal",
+      "score": 0.0221,
+      "flagged": false,
+      "when": "timesteps 0-5",
+      "where": {
+        "lat": 54.53,
+        "lon": 14.316
+      },
+      "why": {
+        "speed": 0.431,
+        "course": 0.095,
+        "heading": 0.143,
+        "dynamics": 0.331
+      },
+      "why_shap": null,
+      "summary": "Anomalous behavior between timesteps 0 and 5 near position (lat~54.53, lon~14.32). Primary contributing features: speed (43%), dynamics (33%).",
+      "dtu_label": "normal"
+    },
+    {
+      "traj_id": "dtu_227_normal",
+      "score": 0.0281,
+      "flagged": false,
+      "when": "timesteps 0-6",
+      "where": {
+        "lat": 55.668,
+        "lon": 15.626
+      },
+      "why": {
+        "speed": 0.122,
+        "course": 0.156,
+        "heading": 0.172,
+        "dynamics": 0.55
+      },
+      "why_shap": null,
+      "summary": "Anomalous behavior between timesteps 0 and 6 near position (lat~55.67, lon~15.63). Primary contributing features: dynamics (55%), heading (17%).",
+      "dtu_label": "normal"
+    },
+    {
+      "traj_id": "dtu_296_normal",
+      "score": 0.0297,
+      "flagged": false,
+      "when": "timesteps 146-150",
+      "where": {
+        "lat": 55.084,
+        "lon": 14.053
+      },
+      "why": {
+        "speed": 0.034,
+        "course": 0.134,
+        "heading": 0.14,
+        "dynamics": 0.692
+      },
+      "why_shap": null,
+      "summary": "Anomalous behavior between timesteps 146 and 150 near position (lat~55.08, lon~14.05). Primary contributing features: dynamics (69%), heading (14%).",
+      "dtu_label": "normal"
+    }
+  ],
+  "attribution_agreement": {
+    "scope": "flagged_only",
+    "n": 3,
+    "n_agree": 3,
+    "rate": 1.0,
+    "per_trajectory": [
+      {
+        "idx": 153,
+        "score": 47.61439895629883,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 217,
+        "score": 61.067298889160156,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 219,
+        "score": 52.05160140991211,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      }
+    ]
+  }
+}

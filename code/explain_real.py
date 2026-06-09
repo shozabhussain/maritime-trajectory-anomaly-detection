@@ -102,6 +102,8 @@ def main():
                         help="Also compute GradientExplainer SHAP attributions and compare.")
     parser.add_argument("--shap_bg", type=int, default=20,
                         help="Background set size for GradientExplainer.")
+    parser.add_argument("--out", default=str(REPO / "results" / "h8_results.json"),
+                        help="Path to write H8 quantitative results JSON.")
     args = parser.parse_args()
 
     model, scaler, meta = load_artifacts()
@@ -133,8 +135,22 @@ def main():
     if args.shap:
         print(f"SHAP background: {tuple(shap_background.shape)}\n")
 
+    results = {
+        "detection_context": {
+            "threshold": float(threshold),
+            "threshold_method": str(meta.get("threshold_method", "?")),
+            "n_flagged": int((scores > threshold).sum()),
+            "n_anomalies_dtu": int(y_true.sum()),
+            "n_trajectories_dtu": int(len(y_true)),
+            "score_min": float(scores.min()),
+            "score_max": float(scores.max()),
+            "score_mean": float(scores.mean()),
+        },
+    }
+
     # Faithfulness sanity check on a sample of picks
     print("Faithfulness sanity check (first 3 picks)")
+    faith_checks = []
     for idx in picks[:3]:
         chk = verify_faithfulness(
             x=x_dtu[idx], mask=masks_dtu[idx],
@@ -142,8 +158,23 @@ def main():
         )
         print(f"  #{idx}  score_model={chk['score_model']:.6f}  contribs_sum={chk['contribs_sum']:.6f}"
               f"  match={chk['score_match']}  shares_sum_to_1={chk['shares_sum_to_1']}")
+        faith_checks.append({
+            "idx": int(idx),
+            "score_model": chk["score_model"],
+            "contribs_sum": chk["contribs_sum"],
+            "abs_deviation": abs(chk["score_model"] - chk["contribs_sum"]),
+            "score_match": chk["score_match"],
+            "shares_sum_to_1": chk["shares_sum_to_1"],
+        })
+    results["faithfulness"] = {
+        "n_checked": len(faith_checks),
+        "all_passed": all(c["score_match"] and c["shares_sum_to_1"] for c in faith_checks),
+        "max_abs_deviation": max((c["abs_deviation"] for c in faith_checks), default=0.0),
+        "per_trajectory": faith_checks,
+    }
 
     print("\n" + "=" * 78)
+    example_payloads = []
     for idx in picks:
         label = "ANOMALY" if y_true[idx] == 1 else "normal"
         is_flagged = bool(scores[idx] > threshold)
@@ -156,15 +187,20 @@ def main():
             raw_latlon=raw_latlon[idx],
             use_shap=use_shap_here, shap_model=model, shap_background=shap_background,
         )
-        print(json.dumps(exp.to_operator_payload(), indent=2))
+        payload = exp.to_operator_payload()
+        payload["dtu_label"] = label
+        print(json.dumps(payload, indent=2))
         if use_shap_here:
             _print_attribution_comparison(exp)
         print("-" * 78)
+        example_payloads.append(payload)
+    results["example_payloads"] = example_payloads
 
     # Attribution-agreement rate across all flagged trajectories (paper H8 metric).
     if args.shap:
         flagged_idx = np.where(scores > threshold)[0]
         print(f"\n{'=' * 78}\nAttribution agreement rate over all flagged trajectories ({len(flagged_idx)})")
+        per_traj = []
         agree = 0
         for idx in flagged_idx:
             exp = explain_one(
@@ -176,12 +212,35 @@ def main():
             )
             tr = max(exp.why_recon, key=exp.why_recon.get)
             ts = max(exp.why_shap, key=exp.why_shap.get)
-            tag = "AGREE" if tr == ts else "DISAGREE"
-            print(f"  #{idx}  recon={tr}  shap={ts}  -> {tag}")
-            if tr == ts:
+            is_agree = tr == ts
+            print(f"  #{idx}  recon={tr}  shap={ts}  -> {'AGREE' if is_agree else 'DISAGREE'}")
+            per_traj.append({
+                "idx": int(idx),
+                "score": float(scores[idx]),
+                "top_recon": tr,
+                "top_shap": ts,
+                "agree": bool(is_agree),
+            })
+            if is_agree:
                 agree += 1
-        if len(flagged_idx):
-            print(f"\nAgreement rate: {agree}/{len(flagged_idx)} = {agree/len(flagged_idx)*100:.1f}%")
+        rate = (agree / len(flagged_idx)) if len(flagged_idx) else None
+        if rate is not None:
+            print(f"\nAgreement rate: {agree}/{len(flagged_idx)} = {rate*100:.1f}%")
+        results["attribution_agreement"] = {
+            "scope": "flagged_only",
+            "n": int(len(flagged_idx)),
+            "n_agree": int(agree),
+            "rate": rate,
+            "per_trajectory": per_traj,
+        }
+    else:
+        results["attribution_agreement"] = None
+
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_path, "w") as f:
+        json.dump(results, f, indent=2)
+    print(f"\nH8 results saved -> {out_path}")
 
     assert scores.max() > scores.min()
     print("\n[OK] real-data test passed.")
