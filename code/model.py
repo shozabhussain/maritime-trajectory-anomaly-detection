@@ -140,3 +140,16 @@ class LSTMAE(nn.Module):
             scores = error.mean(dim=1)
 
         return scores
+
+    def timestep_reconstruction_error(
+        self,
+        x: torch.Tensor,
+        mask: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        x_hat = self.forward(x)
+        error = (x - x_hat).pow(2).mean(dim=2)
+
+        if mask is not None:
+            error = error * mask.float()
+
+        return error

@@ -206,6 +206,10 @@ def fit_scaler(df: pd.DataFrame) -> StandardScaler:
     scaler = StandardScaler()
     df[FEATURES] = scaler.fit_transform(df[FEATURES])
     return scaler
+    
+def transform_features(df: pd.DataFrame, scaler: StandardScaler) -> pd.DataFrame:
+    df[FEATURES] = scaler.transform(df[FEATURES])
+    return df
 
 
 def pad_or_truncate(seq: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -256,6 +260,7 @@ def build_sequences(
 
 def run_preprocessing_pipeline(
     csv_paths: list[str],
+    scaler: StandardScaler | None = None
 ) -> tuple[np.ndarray, np.ndarray, list[str], StandardScaler]:
 
     print("Loading CSVs …")
@@ -276,7 +281,10 @@ def run_preprocessing_pipeline(
     df = compute_kinematic_derivatives(df)
     df = encode_circular_features(df)
 
-    scaler = fit_scaler(df)
+    if scaler:
+        df = transform_features(df, scaler)
+    else:
+        scaler = fit_scaler(df)
 
     x, masks, ids = build_sequences(df)
     print(f"  Final tensor shape : {x.shape}")

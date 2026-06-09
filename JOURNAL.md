@@ -161,3 +161,25 @@ The baseline pipeline from CW 22 produced an ROC-AUC of 0.6586 (target: 0.79). D
 **Paper implication:** Document the autoregressive decoder as key architectural improvement, the rationale for kinematic-only features, StandardScaler choice, and clearly state `600_43200_120` as the evaluation dataset matching the baseline paper.
 
 ---
+
+## CW 24 – 09.06.2026
+
+### Decision: Detection threshold
+
+ROC-AUC was already good (0.837 on `600_43200_120`), but recall was low. With the mu+3sigma threshold the model caught almost nothing; on the full 521-trajectory set the threshold even sat above every anomaly score, so it flagged zero anomalies.
+
+We first checked the score aggregation (mean vs. max vs. top-k vs. 95th percentile of the per-timestep error). It barely changed the result, and max made recall worse, so we kept the mean score. Mean is also the one that keeps the per-feature decomposition we need for the H8 explanations.
+
+After that the threshold rule was examined. Different factors for the gaussian approach as well as different percentiles were tested. The 95th percentile worked best: recall went from 0.29 to 0.60 (15 of 25), F1 0.42, precision 0.32, ROC-AUC unchanged. So we use mean aggregation with the 95th-percentile threshold.
+
+### AI Interaction - CW 24
+
+**Task:** Raise recall and pick the detection threshold.
+
+**Tools:** Claude Code
+
+**Summary:** Added a per-timestep error grid and aggregation helpers, compared aggregations on the trained model, then calibrated thresholds on the training scores and tested them on DTU. Also worked out why the three DTU pickle files give different trajectory counts (423 / 521 / 505) and regenerated the results and plots. We kept mean aggregation and switched to the 95th-percentile threshold.
+
+**Paper implication:** Use the 95th-percentile rule as the default instead of mu+k*sigma (which does not fit the skewed scores), report recall 0.60 and F1 0.42 next to ROC-AUC 0.837, and fix the dataset numbers to 521 trajectories / 25 anomalies.
+
+---

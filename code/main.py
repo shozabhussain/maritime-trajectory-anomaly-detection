@@ -70,7 +70,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--val_split", type=float, default=0.1, metavar="F")
     parser.add_argument(
         "--threshold_method",
-        default="mahalanobis",
+        default="percentile",
         choices=["mahalanobis", "percentile"],
     )
 

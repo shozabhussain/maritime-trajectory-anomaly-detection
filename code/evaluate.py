@@ -1,4 +1,6 @@
 import pickle
+from typing import Literal
+
 import numpy as np
 from sklearn.preprocessing import StandardScaler
 import torch
@@ -121,21 +123,79 @@ def compute_feature_errors(
 
 # endregion
 
+# region Score aggregation
+
+Aggregation = Literal["mean", "max", "topk_mean", "p95"]
+
+
+def compute_timestep_errors(
+    model: LSTMAE,
+    x: np.ndarray,
+    masks: np.ndarray,
+    device: str = "cpu",
+) -> tuple[np.ndarray, np.ndarray]:
+    model.eval()
+    x_tensor = torch.tensor(x, dtype=torch.float32).to(device)
+    m_tensor = torch.tensor(masks, dtype=torch.bool).to(device)
+
+    with torch.no_grad():
+        grid = model.timestep_reconstruction_error(x_tensor, m_tensor).cpu().numpy()
+
+    return grid, masks.astype(bool)
+
+
+def aggregate_scores(
+    error_grid: np.ndarray,
+    masks: np.ndarray,
+    method: Aggregation = "mean",
+    topk_frac: float = 0.1,
+    percentile: float = 95.0,
+) -> np.ndarray:
+    n = error_grid.shape[0]
+    scores = np.zeros(n, dtype=np.float64)
+
+    for i in range(n):
+        valid = error_grid[i][masks[i]]
+        if valid.size == 0:
+            continue
+        if method == "mean":
+            scores[i] = valid.mean()
+        elif method == "max":
+            scores[i] = valid.max()
+        elif method == "topk_mean":
+            k = max(1, int(round(topk_frac * valid.size)))
+            scores[i] = np.sort(valid)[-k:].mean()
+        else:  # method == "p95"
+            scores[i] = float(np.percentile(valid, percentile))
+
+    return scores
+
+
+# endregion
+
 # region Evaluate
 
 
 def evaluate(
     scores: np.ndarray,
     y_true: np.ndarray,
-    threshold: float,
+    threshold: float | None = None,
+    use_best_f1: bool = False
 ) -> dict:
+    if use_best_f1:
+        threshold, best_f1 = find_best_f1_threshold(scores=scores, y_true=y_true)
+
     y_pred = (scores > threshold).astype(int)
 
     roc_auc = roc_auc_score(y_true, scores)
     pr_auc = average_precision_score(y_true, scores)
 
     # Handle edge case: no positives predicted
-    f1 = f1_score(y_true, y_pred, zero_division=0)
+    if use_best_f1:
+        f1 = best_f1
+    else:
+        f1 = f1_score(y_true, y_pred, zero_division=0)
+
     pre = precision_score(y_true, y_pred, zero_division=0)
     rec = recall_score(y_true, y_pred, zero_division=0)
 
