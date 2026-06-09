@@ -16,13 +16,16 @@ import torch
 
 
 # Must match preprocessing.FEATURES order.
-MODEL_FEATURES = ["lat", "lon", "sog", "cog_sin", "cog_cos"]
+MODEL_FEATURES = ["sog", "cog_sin", "cog_cos", "heading_sin", "heading_cos", "rot", "acc"]
 
-# Operator-readable grouping of model features.
+# Operator-readable grouping of model features. Course (direction of motion) and
+# heading (where the bow points) are kept separate: a mismatch is itself a
+# meaningful signal (drift, evasion).
 OPERATOR_GROUPS = {
-    "position": ["lat", "lon"],
     "speed":    ["sog"],
     "course":   ["cog_sin", "cog_cos"],
+    "heading":  ["heading_sin", "heading_cos"],
+    "dynamics": ["rot", "acc"],
 }
 
 
@@ -192,10 +195,12 @@ def summarize(when_start, when_end, where_lat, where_lon, why, top_k=2):
     """Short text description built from when/where/why."""
     top = sorted(why.items(), key=lambda kv: -kv[1])[:top_k]
     top_str = ", ".join(f"{name} ({pct*100:.0f}%)" for name, pct in top)
-    # lat/lon are still in scaled [0, 1] units here; evaluator inverse-transforms.
-    return (f"Anomalous behavior between timesteps {when_start} and {when_end} "
-            f"near position (lat~{where_lat:.2f}, lon~{where_lon:.2f}). "
-            f"Primary contributing features: {top_str}.")
+    if np.isnan(where_lat) or np.isnan(where_lon):
+        where_phrase = ""
+    else:
+        where_phrase = f" near position (lat~{where_lat:.2f}, lon~{where_lon:.2f})"
+    return (f"Anomalous behavior between timesteps {when_start} and {when_end}"
+            f"{where_phrase}. Primary contributing features: {top_str}.")
 
 
 def explain_one(*, x, mask, traj_id, threshold, predict_fn, score_fn,
@@ -227,12 +232,15 @@ def explain_one(*, x, mask, traj_id, threshold, predict_fn, score_fn,
         feat_shap = feature_contributions_from_shap(shap_vals, mask, feature_names)
         why_shap = aggregate_to_operator_features(feat_shap, operator_groups)
 
-    # Position at the peak. Stored scaled; inverse-transformed by the evaluator.
+    # Position at the peak. Model no longer ingests lat/lon directly — caller
+    # must thread raw track coordinates separately (handled in a follow-up).
     peak_t = int((when_start + when_end) // 2)
-    lat_idx = feature_names.index("lat") if "lat" in feature_names else 0
-    lon_idx = feature_names.index("lon") if "lon" in feature_names else 1
-    where_lat = float(x[peak_t, lat_idx])
-    where_lon = float(x[peak_t, lon_idx])
+    if "lat" in feature_names and "lon" in feature_names:
+        where_lat = float(x[peak_t, feature_names.index("lat")])
+        where_lon = float(x[peak_t, feature_names.index("lon")])
+    else:
+        where_lat = float("nan")
+        where_lon = float("nan")
 
     summary = summarize(when_start, when_end, where_lat, where_lon, why_recon)
 
