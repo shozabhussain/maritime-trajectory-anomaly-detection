@@ -20,7 +20,7 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 
 from evaluate import get_preprocessed_dtu_dataset, load_dtu_raw_latlon
-from explain import MODEL_FEATURES, explain_one, make_callables
+from explain import MODEL_FEATURES, explain_one, make_callables, verify_faithfulness
 from model import LSTMAE
 
 
@@ -133,21 +133,55 @@ def main():
     if args.shap:
         print(f"SHAP background: {tuple(shap_background.shape)}\n")
 
-    print("=" * 78)
+    # Faithfulness sanity check on a sample of picks
+    print("Faithfulness sanity check (first 3 picks)")
+    for idx in picks[:3]:
+        chk = verify_faithfulness(
+            x=x_dtu[idx], mask=masks_dtu[idx],
+            predict_fn=predict_fn, score_fn=score_fn,
+        )
+        print(f"  #{idx}  score_model={chk['score_model']:.6f}  contribs_sum={chk['contribs_sum']:.6f}"
+              f"  match={chk['score_match']}  shares_sum_to_1={chk['shares_sum_to_1']}")
+
+    print("\n" + "=" * 78)
     for idx in picks:
         label = "ANOMALY" if y_true[idx] == 1 else "normal"
-        print(f"\nTrajectory #{idx}  label={label}  score={scores[idx]:.4f}")
+        is_flagged = bool(scores[idx] > threshold)
+        use_shap_here = args.shap and is_flagged  # paper: SHAP applied only to flagged
+        print(f"\nTrajectory #{idx}  label={label}  score={scores[idx]:.4f}  flagged={is_flagged}")
         exp = explain_one(
             x=x_dtu[idx], mask=masks_dtu[idx],
             traj_id=f"dtu_{idx}_{label}", threshold=threshold,
             predict_fn=predict_fn, score_fn=score_fn,
             raw_latlon=raw_latlon[idx],
-            use_shap=args.shap, shap_model=model, shap_background=shap_background,
+            use_shap=use_shap_here, shap_model=model, shap_background=shap_background,
         )
         print(json.dumps(exp.to_operator_payload(), indent=2))
-        if args.shap:
+        if use_shap_here:
             _print_attribution_comparison(exp)
         print("-" * 78)
+
+    # Attribution-agreement rate across all flagged trajectories (paper H8 metric).
+    if args.shap:
+        flagged_idx = np.where(scores > threshold)[0]
+        print(f"\n{'=' * 78}\nAttribution agreement rate over all flagged trajectories ({len(flagged_idx)})")
+        agree = 0
+        for idx in flagged_idx:
+            exp = explain_one(
+                x=x_dtu[idx], mask=masks_dtu[idx],
+                traj_id=f"dtu_{idx}", threshold=threshold,
+                predict_fn=predict_fn, score_fn=score_fn,
+                raw_latlon=raw_latlon[idx],
+                use_shap=True, shap_model=model, shap_background=shap_background,
+            )
+            tr = max(exp.why_recon, key=exp.why_recon.get)
+            ts = max(exp.why_shap, key=exp.why_shap.get)
+            tag = "AGREE" if tr == ts else "DISAGREE"
+            print(f"  #{idx}  recon={tr}  shap={ts}  -> {tag}")
+            if tr == ts:
+                agree += 1
+        if len(flagged_idx):
+            print(f"\nAgreement rate: {agree}/{len(flagged_idx)} = {agree/len(flagged_idx)*100:.1f}%")
 
     assert scores.max() > scores.min()
     print("\n[OK] real-data test passed.")

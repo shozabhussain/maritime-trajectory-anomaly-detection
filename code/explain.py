@@ -267,6 +267,40 @@ def explain_one(*, x, mask, traj_id, threshold, predict_fn, score_fn,
     )
 
 
+def verify_faithfulness(*, x, mask, predict_fn, score_fn,
+                        feature_names=MODEL_FEATURES, device="cpu", tol=1e-4):
+    """Verify the reconstruction decomposition is exactly the model's score.
+
+    model.anomaly_score(x, mask) = (sum_{t,f} err[t,f] * mask[t]) / sum_t mask[t]
+                                 = sum_f ( mean over valid t of err[t,f] )
+
+    So if we define per-feature contribution[f] := mean over valid t of err[t,f],
+    then sum_f contribution[f] == anomaly_score exactly.
+    """
+    x_t = torch.tensor(x[None], dtype=torch.float32, device=device)
+    m_t = torch.tensor(mask[None], dtype=torch.bool, device=device)
+
+    x_hat = predict_fn(x_t).detach().cpu().numpy()[0]
+    score_model = float(score_fn(x_t, m_t).item())
+
+    err = (x - x_hat) ** 2
+    mask_b = mask.astype(bool)
+    denom = max(int(mask_b.sum()), 1)
+
+    contribs = (err * mask_b[:, None]).sum(axis=0) / denom   # shape (F,)
+    contribs_sum = float(contribs.sum())
+
+    err_grid = feature_error_grid(x, x_hat, mask)
+    shares = feature_contributions_from_recon(err_grid, feature_names)
+
+    return {
+        "score_model": score_model,
+        "contribs_sum": contribs_sum,
+        "score_match": abs(score_model - contribs_sum) < tol,
+        "shares_sum_to_1": abs(sum(shares.values()) - 1.0) < tol,
+    }
+
+
 def explain_batch(*, X, masks, traj_ids, threshold, predict_fn, score_fn,
                   feature_names=MODEL_FEATURES, operator_groups=OPERATOR_GROUPS,
                   raw_latlons=None,
