@@ -26,7 +26,7 @@ MODEL_PATH = REPO / "models" / "lstm_ae_best.pt"
 SCALER_PATH = REPO / "models" / "scaler.pkl"
 META_PATH = REPO / "models" / "meta.json"
 DTU_PKL = REPO / "data" / "DTU Dataset" / (
-    "data_AIS_Custom_13122021_13122021_CarFisHigMilPasPleSaiTan_600_99999999_0.pkl"
+    "data_AIS_Custom_13122021_13122021_CarFisHigMilPasPleSaiTan_600_43200_120.pkl"
 )
 
 
