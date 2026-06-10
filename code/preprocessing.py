@@ -24,7 +24,24 @@ STRIDE = SEQ_LEN // 2
 
 PASSIVE_NAV_STATUS = {"At anchor", "Moored"}
 
-FEATURES = ["sog", "cog_sin", "cog_cos", "heading_sin", "heading_cos", "rot", "acc"]
+FEATURE_SETS = {
+    # default: 7 kinematic features (the published model)
+    "base7": ["sog", "cog_sin", "cog_cos", "heading_sin", "heading_cos", "rot", "acc"],
+    # ablation D: drop the motion derivatives (rate of turn + acceleration)
+    "no_derivatives": ["sog", "cog_sin", "cog_cos", "heading_sin", "heading_cos"],
+    # ablation A: add raw position back in
+    "with_position": [
+        "sog",
+        "cog_sin",
+        "cog_cos",
+        "heading_sin",
+        "heading_cos",
+        "rot",
+        "acc",
+        "lat",
+        "lon",
+    ],
+}
 
 # endregion
 
@@ -74,12 +91,13 @@ def filter_stationary_vessels(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def filter_region(df: pd.DataFrame) -> pd.DataFrame:
+def filter_region(df: pd.DataFrame, keep_position: bool = False) -> pd.DataFrame:
     df = df[
         df["lat"].between(ROI["lat_min"], ROI["lat_max"])
         & df["lon"].between(ROI["lon_min"], ROI["lon_max"])
     ]
-    df.drop(columns=["lat", "lon"], inplace=True)
+    if not keep_position:
+        df = df.drop(columns=["lat", "lon"])
     return df
 
 
@@ -139,9 +157,15 @@ def segment_trajectories(
 # region Resampling
 
 
-def _resample_trajectory(group: pd.DataFrame) -> pd.DataFrame:
+def _resample_trajectory(
+    group: pd.DataFrame, keep_position: bool = False
+) -> pd.DataFrame:
+    cols = ["sog", "cog", "heading"]
+    if keep_position:
+        cols = cols + ["lat", "lon"]
+
     g = group.set_index("timestamp").sort_index()
-    g = g[["sog", "cog", "heading"]]
+    g = g[cols]
 
     g = g.resample(RESAMPLE_FREQ).mean()
     g = g.interpolate(method="linear", limit=5)
@@ -153,10 +177,10 @@ def _resample_trajectory(group: pd.DataFrame) -> pd.DataFrame:
     return g.reset_index()
 
 
-def resample_all(df: pd.DataFrame) -> pd.DataFrame:
+def resample_all(df: pd.DataFrame, keep_position: bool = False) -> pd.DataFrame:
     df_resampled = (
         df.groupby("traj_uid", group_keys=False)
-        .apply(_resample_trajectory, include_groups=False)
+        .apply(lambda g: _resample_trajectory(g, keep_position), include_groups=False)
         .reset_index(drop=True)
     )
 
@@ -202,13 +226,16 @@ def encode_circular_features(df: pd.DataFrame) -> pd.DataFrame:
 # region Normalisation + Sequence construction
 
 
-def fit_scaler(df: pd.DataFrame) -> StandardScaler:
+def fit_scaler(df: pd.DataFrame, features: list[str]) -> StandardScaler:
     scaler = StandardScaler()
-    df[FEATURES] = scaler.fit_transform(df[FEATURES])
+    df[features] = scaler.fit_transform(df[features])
     return scaler
-    
-def transform_features(df: pd.DataFrame, scaler: StandardScaler) -> pd.DataFrame:
-    df[FEATURES] = scaler.transform(df[FEATURES])
+
+
+def transform_features(
+    df: pd.DataFrame, scaler: StandardScaler, features: list[str]
+) -> pd.DataFrame:
+    df[features] = scaler.transform(df[features])
     return df
 
 
@@ -229,11 +256,12 @@ def pad_or_truncate(seq: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 def build_sequences(
     df: pd.DataFrame,
+    features: list[str],
 ) -> tuple[np.ndarray, np.ndarray, list[str]]:
     seqs, masks, ids = [], [], []
 
     for traj_uid, group in df.groupby("traj_uid"):
-        seq = group[FEATURES].values.astype(np.float32)
+        seq = group[features].values.astype(np.float32)
         T = len(seq)
 
         if T < SEQ_LEN:
@@ -260,14 +288,18 @@ def build_sequences(
 
 def run_preprocessing_pipeline(
     csv_paths: list[str],
-    scaler: StandardScaler | None = None
+    scaler: StandardScaler | None = None,
+    feature_set: str = "base7",
 ) -> tuple[np.ndarray, np.ndarray, list[str], StandardScaler]:
+
+    features = FEATURE_SETS[feature_set]
+    keep_position = "lat" in features
 
     print("Loading CSVs …")
     df = load_multiple_csvs(csv_paths)
     print(f"Raw records: {len(df):,}")
 
-    df = filter_region(df)
+    df = filter_region(df, keep_position=keep_position)
     df = filter_stationary_vessels(df)
     df = remove_noise_and_invalid_rows(df)
     print(f"Trajectories after filtering: {len(df):,}")
@@ -275,18 +307,18 @@ def run_preprocessing_pipeline(
     df = segment_trajectories(df)
     print(f"Trajectories after segmentation: {df['traj_uid'].nunique():,}")
 
-    df = resample_all(df)
+    df = resample_all(df, keep_position=keep_position)
     print(f"Trajectories after resampling: {df['traj_uid'].nunique():,}")
 
     df = compute_kinematic_derivatives(df)
     df = encode_circular_features(df)
 
     if scaler:
-        df = transform_features(df, scaler)
+        df = transform_features(df, scaler, features=features)
     else:
-        scaler = fit_scaler(df)
+        scaler = fit_scaler(df, features=features)
 
-    x, masks, ids = build_sequences(df)
+    x, masks, ids = build_sequences(df, features=features)
     print(f"  Final tensor shape : {x.shape}")
     return x, masks, ids, scaler
 
