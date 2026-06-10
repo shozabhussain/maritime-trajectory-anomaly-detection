@@ -1,3 +1,5 @@
+from typing import Literal
+
 import torch
 import torch.nn as nn
 
@@ -29,6 +31,9 @@ class Encoder(nn.Module):
         return self.fc(x_enc)
 
 
+DecoderType = Literal["autoregressive", "repeat"]
+
+
 class Decoder(nn.Module):
     def __init__(
         self,
@@ -38,13 +43,21 @@ class Decoder(nn.Module):
         seq_len: int,
         num_layers: int,
         dropout: float,
+        decoder_type: DecoderType = "autoregressive",
     ):
         super(Decoder, self).__init__()
         self.seq_len = seq_len
+        self.decoder_type = decoder_type
 
-        # Input: previous timestep features + latent context
+        # autoregressive: input = previous-step reconstruction + latent context
+        # repeat:         input = latent context repeated at every timestep
+        lstm_input_size = (
+            output_size + latent_size
+            if decoder_type == "autoregressive"
+            else latent_size
+        )
         self.lstm_dec = nn.LSTM(
-            input_size=output_size + latent_size,
+            input_size=lstm_input_size,
             hidden_size=hidden_size,
             num_layers=num_layers,
             dropout=dropout,
@@ -55,15 +68,16 @@ class Decoder(nn.Module):
     def forward(self, z: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
         batch_size = z.size(0)
 
-        # Shift x right by one step: [zeros, x[0], x[1], ..., x[T-2]]
-        start = torch.zeros(batch_size, 1, x.size(2), device=z.device)
-        shifted = torch.cat([start, x[:, :-1, :]], dim=1)
-
         # Expand latent to all timesteps: (batch, latent) -> (batch, seq_len, latent)
         z_expanded = z.unsqueeze(1).expand(-1, self.seq_len, -1)
 
-        # Concat shifted input with latent context at each timestep
-        dec_input = torch.cat([shifted, z_expanded], dim=-1)
+        if self.decoder_type == "autoregressive":
+            # Shift x right by one step: [zeros, x[0], x[1], ..., x[T-2]]
+            start = torch.zeros(batch_size, 1, x.size(2), device=z.device)
+            shifted = torch.cat([start, x[:, :-1, :]], dim=1)
+            dec_input = torch.cat([shifted, z_expanded], dim=-1)
+        else:  # "repeat": classic repeat-the-latent decoding
+            dec_input = z_expanded
 
         dec_out, _ = self.lstm_dec(dec_input)
         dec_out = self.fc(dec_out)
@@ -80,6 +94,7 @@ class LSTMAE(nn.Module):
         seq_len: int,
         num_layers: int,
         dropout: float,
+        decoder_type: DecoderType = "autoregressive",
     ):
         super(LSTMAE, self).__init__()
 
@@ -97,6 +112,7 @@ class LSTMAE(nn.Module):
             seq_len=seq_len,
             num_layers=num_layers,
             dropout=dropout,
+            decoder_type=decoder_type,
         )
 
     def forward(self, x):

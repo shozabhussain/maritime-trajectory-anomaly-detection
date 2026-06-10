@@ -17,7 +17,7 @@ from sklearn.metrics import (
 
 from model import LSTMAE
 from preprocessing import (
-    FEATURES,
+    FEATURE_SETS,
     pad_or_truncate,
 )
 
@@ -28,11 +28,11 @@ BASELINE_AUC = 0.79
 
 
 def get_preprocessed_dtu_dataset(
-    pkl_path: str, scaler: StandardScaler
+    pkl_path: str, scaler: StandardScaler, feature_set: str = "base7"
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    # The file stores N trajectories as N sequentially pickled dicts.
-    # A single pickle.load() only returns the first one; loop until EOFError.
+    features = FEATURE_SETS[feature_set]
     tracks = []
+
     with open(pkl_path, "rb") as f:
         while True:
             try:
@@ -67,9 +67,22 @@ def get_preprocessed_dtu_dataset(
 
         acc = np.diff(sog, prepend=sog[0])
 
-        seq = np.stack(
-            [sog, cog_sin, cog_cos, heading_sin, heading_cos, rot, acc], axis=1
-        )
+        lat = np.array(track["lat"], dtype=np.float32)
+        lon = np.array(track["lon"], dtype=np.float32)
+
+        channels = {
+            "sog": sog,
+            "cog_sin": cog_sin,
+            "cog_cos": cog_cos,
+            "heading_sin": heading_sin,
+            "heading_cos": heading_cos,
+            "rot": rot,
+            "acc": acc,
+            "lat": lat,
+            "lon": lon,
+        }
+
+        seq = np.stack([channels[f] for f in features], axis=1)
         seq = np.nan_to_num(seq, nan=0.0)
         trajectories.append(seq)
         labels.append(int(outlier_labels[i]))
@@ -82,7 +95,7 @@ def get_preprocessed_dtu_dataset(
 
     print(f"DTU dataset: {x_dtu_raw.shape}  |  anomalies: {y_true.sum()}/{len(y_true)}")
 
-    flat = x_dtu_raw.reshape(-1, len(FEATURES))
+    flat = x_dtu_raw.reshape(-1, len(features))
     x_dtu = scaler.transform(flat).reshape(x_dtu_raw.shape).astype(np.float32)
 
     return x_dtu, masks_dtu, y_true
@@ -207,7 +220,7 @@ def evaluate(
     scores: np.ndarray,
     y_true: np.ndarray,
     threshold: float | None = None,
-    use_best_f1: bool = False
+    use_best_f1: bool = False,
 ) -> dict:
     if use_best_f1:
         threshold, best_f1 = find_best_f1_threshold(scores=scores, y_true=y_true)
