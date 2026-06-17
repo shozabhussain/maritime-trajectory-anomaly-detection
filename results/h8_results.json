@@ -1,8 +1,8 @@
 {
   "detection_context": {
-    "threshold": 47.37343978881836,
-    "threshold_method": "gaussian_3sigma",
-    "n_flagged": 3,
+    "threshold": 17.219547271728516,
+    "threshold_method": "p95_train",
+    "n_flagged": 47,
     "n_anomalies_dtu": 25,
     "n_trajectories_dtu": 521,
     "score_min": 0.02208106219768524,
@@ -58,9 +58,9 @@
       },
       "why_shap": {
         "speed": 0.037,
-        "course": 0.047,
-        "heading": 0.055,
-        "dynamics": 0.862
+        "course": 0.044,
+        "heading": 0.052,
+        "dynamics": 0.867
       },
       "summary": "Anomalous behavior between timesteps 27 and 32 near position (lat~55.00, lon~13.19). Primary contributing features: dynamics (94%), course (3%).",
       "dtu_label": "normal"
@@ -82,7 +82,7 @@
       },
       "why_shap": {
         "speed": 0.024,
-        "course": 0.051,
+        "course": 0.052,
         "heading": 0.046,
         "dynamics": 0.878
       },
@@ -116,7 +116,7 @@
     {
       "traj_id": "dtu_512_ANOMALY",
       "score": 38.3574,
-      "flagged": false,
+      "flagged": true,
       "when": "timesteps 29-34",
       "where": {
         "lat": 55.375,
@@ -128,14 +128,19 @@
         "heading": 0.032,
         "dynamics": 0.928
       },
-      "why_shap": null,
+      "why_shap": {
+        "speed": 0.045,
+        "course": 0.048,
+        "heading": 0.053,
+        "dynamics": 0.854
+      },
       "summary": "Anomalous behavior between timesteps 29 and 34 near position (lat~55.37, lon~14.09). Primary contributing features: dynamics (93%), course (3%).",
       "dtu_label": "ANOMALY"
     },
     {
       "traj_id": "dtu_515_ANOMALY",
       "score": 36.6661,
-      "flagged": false,
+      "flagged": true,
       "when": "timesteps 15-20",
       "where": {
         "lat": 55.244,
@@ -147,14 +152,19 @@
         "heading": 0.049,
         "dynamics": 0.901
       },
-      "why_shap": null,
+      "why_shap": {
+        "speed": 0.008,
+        "course": 0.06,
+        "heading": 0.061,
+        "dynamics": 0.87
+      },
       "summary": "Anomalous behavior between timesteps 15 and 20 near position (lat~55.24, lon~14.22). Primary contributing features: dynamics (90%), heading (5%).",
       "dtu_label": "ANOMALY"
     },
     {
       "traj_id": "dtu_509_ANOMALY",
       "score": 35.575,
-      "flagged": false,
+      "flagged": true,
       "when": "timesteps 40-45",
       "where": {
         "lat": 55.23,
@@ -166,7 +176,12 @@
         "heading": 0.048,
         "dynamics": 0.902
       },
-      "why_shap": null,
+      "why_shap": {
+        "speed": 0.01,
+        "course": 0.059,
+        "heading": 0.065,
+        "dynamics": 0.867
+      },
       "summary": "Anomalous behavior between timesteps 40 and 45 near position (lat~55.23, lon~14.25). Primary contributing features: dynamics (90%), course (5%).",
       "dtu_label": "ANOMALY"
     },
@@ -230,13 +245,153 @@
   ],
   "attribution_agreement": {
     "scope": "flagged_only",
-    "n": 3,
-    "n_agree": 3,
+    "n": 47,
+    "n_agree": 47,
     "rate": 1.0,
     "per_trajectory": [
       {
+        "idx": 29,
+        "score": 19.48342514038086,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 38,
+        "score": 27.127962112426758,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 49,
+        "score": 21.601585388183594,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 70,
+        "score": 31.418983459472656,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 71,
+        "score": 26.3078556060791,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 77,
+        "score": 20.07249641418457,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 82,
+        "score": 20.31472396850586,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 83,
+        "score": 30.299224853515625,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 84,
+        "score": 27.90626335144043,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 85,
+        "score": 32.062110900878906,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 86,
+        "score": 23.176204681396484,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 112,
+        "score": 26.98146629333496,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 113,
+        "score": 21.544546127319336,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 114,
+        "score": 18.938974380493164,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 119,
+        "score": 23.76263999938965,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 125,
+        "score": 17.29719352722168,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
         "idx": 153,
         "score": 47.61439895629883,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 156,
+        "score": 37.34718704223633,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 157,
+        "score": 20.118215560913086,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 209,
+        "score": 18.938772201538086,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 216,
+        "score": 22.070873260498047,
         "top_recon": "dynamics",
         "top_shap": "dynamics",
         "agree": true
@@ -249,8 +404,176 @@
         "agree": true
       },
       {
+        "idx": 218,
+        "score": 38.41291427612305,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
         "idx": 219,
         "score": 52.05160140991211,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 233,
+        "score": 33.73622512817383,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 306,
+        "score": 30.858638763427734,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 307,
+        "score": 17.527751922607422,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 343,
+        "score": 29.695152282714844,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 344,
+        "score": 28.190677642822266,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 347,
+        "score": 19.676464080810547,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 348,
+        "score": 17.527353286743164,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 362,
+        "score": 23.883193969726562,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 382,
+        "score": 20.800682067871094,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 386,
+        "score": 21.08811378479004,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 394,
+        "score": 29.130550384521484,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 506,
+        "score": 27.571393966674805,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 508,
+        "score": 28.787458419799805,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 509,
+        "score": 35.574951171875,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 510,
+        "score": 20.36253547668457,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 511,
+        "score": 28.638463973999023,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 512,
+        "score": 38.3574333190918,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 513,
+        "score": 27.258760452270508,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 514,
+        "score": 34.220462799072266,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 515,
+        "score": 36.666053771972656,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 517,
+        "score": 30.678483963012695,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 518,
+        "score": 32.07807159423828,
+        "top_recon": "dynamics",
+        "top_shap": "dynamics",
+        "agree": true
+      },
+      {
+        "idx": 520,
+        "score": 20.252235412597656,
         "top_recon": "dynamics",
         "top_shap": "dynamics",
         "agree": true
@@ -265,13 +588,433 @@
       "where",
       "why"
     ],
-    "n_flagged": 3,
+    "n_flagged": 47,
     "mean_score_only": 0.25,
     "mean_full_explanation": 1.0,
     "ratio": 4.0,
     "per_trajectory": [
       {
+        "idx": 29,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 38,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 49,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 70,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 71,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 77,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 82,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 83,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 84,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 85,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 86,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 112,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 113,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 114,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 119,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 125,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
         "idx": 153,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 156,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 157,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 209,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 216,
         "score_only": {
           "score": 0.25,
           "checks": {
@@ -313,7 +1056,511 @@
         }
       },
       {
+        "idx": 218,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
         "idx": 219,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 233,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 306,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 307,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 343,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 344,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 347,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 348,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 362,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 382,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 386,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 394,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 506,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 508,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 509,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 510,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 511,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 512,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 513,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 514,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 515,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 517,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 518,
+        "score_only": {
+          "score": 0.25,
+          "checks": {
+            "what": true,
+            "when": false,
+            "where": false,
+            "why": false
+          }
+        },
+        "full_explanation": {
+          "score": 1.0,
+          "checks": {
+            "what": true,
+            "when": true,
+            "where": true,
+            "why": true
+          }
+        }
+      },
+      {
+        "idx": 520,
         "score_only": {
           "score": 0.25,
           "checks": {
