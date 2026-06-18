@@ -21,7 +21,7 @@ sys.path.insert(0, str(HERE))
 
 from evaluate import get_preprocessed_dtu_dataset, load_dtu_raw_latlon
 from explain import (
-    MODEL_FEATURES, actionability_score, explain_one, make_callables, verify_faithfulness,
+    MODEL_FEATURES, actionability_score, explain_one, verify_faithfulness,
 )
 from model import LSTMAE
 
@@ -129,8 +129,6 @@ def main():
     picks = pick_trajectories(scores, y_true, n_each=3)
     print(f"\nExplaining {len(picks)} trajectories: {picks}\n")
 
-    predict_fn, score_fn = make_callables(model)
-
     shap_background = (
         build_shap_background(x_dtu, y_true, n=args.shap_bg) if args.shap else None
     )
@@ -155,8 +153,7 @@ def main():
     faith_checks = []
     for idx in picks[:3]:
         chk = verify_faithfulness(
-            x=x_dtu[idx], mask=masks_dtu[idx],
-            predict_fn=predict_fn, score_fn=score_fn,
+            x=x_dtu[idx], mask=masks_dtu[idx], model=model,
         )
         print(f"  #{idx}  score_model={chk['score_model']:.6f}  contribs_sum={chk['contribs_sum']:.6f}"
               f"  match={chk['score_match']}  shares_sum_to_1={chk['shares_sum_to_1']}")
@@ -185,9 +182,9 @@ def main():
         exp = explain_one(
             x=x_dtu[idx], mask=masks_dtu[idx],
             traj_id=f"dtu_{idx}_{label}", threshold=threshold,
-            predict_fn=predict_fn, score_fn=score_fn,
+            model=model,
             raw_latlon=raw_latlon[idx],
-            use_shap=use_shap_here, shap_model=model, shap_background=shap_background,
+            use_shap=use_shap_here, shap_background=shap_background,
         )
         payload = exp.to_operator_payload()
         payload["dtu_label"] = label
@@ -208,9 +205,9 @@ def main():
             exp = explain_one(
                 x=x_dtu[idx], mask=masks_dtu[idx],
                 traj_id=f"dtu_{idx}", threshold=threshold,
-                predict_fn=predict_fn, score_fn=score_fn,
+                model=model,
                 raw_latlon=raw_latlon[idx],
-                use_shap=True, shap_model=model, shap_background=shap_background,
+                use_shap=True, shap_background=shap_background,
             )
             tr = max(exp.why_recon, key=exp.why_recon.get)
             ts = max(exp.why_shap, key=exp.why_shap.get)
@@ -250,9 +247,9 @@ def main():
         exp = explain_one(
             x=x_dtu[idx], mask=masks_dtu[idx],
             traj_id=f"dtu_{idx}", threshold=threshold,
-            predict_fn=predict_fn, score_fn=score_fn,
+            model=model,
             raw_latlon=raw_latlon[idx],
-            use_shap=use_shap_here, shap_model=model, shap_background=shap_background,
+            use_shap=use_shap_here, shap_background=shap_background,
         )
         a_score = actionability_score(exp.to_score_only_payload())
         b_score = actionability_score(exp.to_operator_payload())
