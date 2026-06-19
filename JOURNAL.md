@@ -234,3 +234,36 @@ We also checked whether recall (0.60) can go higher. The limit is mostly structu
 **Paper implication:** Use the 95th-percentile rule as the default instead of mu+k*sigma (which does not fit the skewed scores), report recall 0.60 and F1 0.42 next to ROC-AUC 0.837, and fix the dataset numbers to 521 trajectories / 25 anomalies.
 
 ---
+
+## CW 24 – 19.06.2026
+
+### Decision: Comparative Model Exploration and Final Model Choice
+
+After the LSTM-AE pipeline had exceeded the published ROC-AUC baseline, we explored two additional anomaly detection models to test whether the modelling approach could be improved further:
+
+Plain Autoencoder without LSTM
+Isolation Forest
+
+The purpose of this comparison was not only to improve detection performance but also to assess whether a simpler or non-neural model could replace the LSTM-AE while still meeting the requirements of both hypotheses.
+
+Both alternative models achieved stronger ROC-AUC than our LSTM-AE, and Isolation Forest achieved the strongest overall ROC-AUC and Best-F1. However, we decided to keep the LSTM-AE as the final model for the project.
+
+There are two main reasons for this decision.
+
+First, the LSTM-AE still performs best under the calibrated threshold used in our main pipeline. Its calibrated F1 score is 0.417, compared with 0.394 for the plain AE and 0.293 for Isolation Forest. Since the calibrated threshold reflects the actual detection setup used in the project, this metric is more relevant for the final deployed pipeline than a post-hoc Best-F1 threshold.
+
+Second, and more importantly, the LSTM-AE is required for the explainability objective in H8. Our second hypothesis depends on extracting time-aware anomaly evidence per feature. The LSTM-AE reconstructs sequential trajectories and allows us to compute reconstruction errors per feature and per timestep. This directly supports our operator-facing explanation pipeline, including identifying what feature group contributed to the anomaly and when the peak abnormal behaviour occurred.
+
+### AI Interaction - CW 25
+
+**Task:** Implement and compare additional anomaly detection models.
+
+**Tools:** ChatGPT
+
+**Prompt summary:** The AI was asked to modify the existing LSTM-AE pipeline into two alternative model variants: a plain Autoencoder without LSTM and an Isolation Forest model. It was also used to adjust the training and cluster execution scripts after the model changes.
+
+**Output summary:** The AI provided updated model, training, evaluation, and main pipeline code for both alternatives. It also helped adapt the HTCondor submission and shell scripts by removing neural-network-specific arguments such as epochs and batch size for Isolation Forest, and replacing them with Isolation Forest parameters such as number of estimators, max samples, and contamination.
+
+**Accepted / rejected / modified:** We accepted the implementation of both alternative models for comparison. However, we rejected replacing the final LSTM-AE with either of the alternatives. The plain AE was rejected as the final model because it lacks explicit temporal modelling. Isolation Forest was rejected as the final model because its explanation pipeline would require more computationally costly SHAP-based tree explanations and would not align as directly with the reconstruction-based H8 explanation method.
+
+**Paper implication:** The paper will include the plain AE and Isolation Forest as comparison models. The results show that both alternatives can improve ROC-AUC, especially Isolation Forest. However, the final methodology will justify retaining the LSTM-AE because it achieves the best calibrated F1 among the tested models and directly supports time-aware, feature-level reconstruction explanations required for the second hypothesis.
