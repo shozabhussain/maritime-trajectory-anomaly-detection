@@ -161,3 +161,43 @@ The baseline pipeline from CW 22 produced an ROC-AUC of 0.6586 (target: 0.79). D
 **Paper implication:** Document the autoregressive decoder as key architectural improvement, the rationale for kinematic-only features, StandardScaler choice, and clearly state `600_43200_120` as the evaluation dataset matching the baseline paper.
 
 ---
+
+## CW 24 – 09.06.2026
+
+### Decision: H8 Explanation Pipeline
+
+With H7 beating the 0.79 baseline, we built the explainability layer on top of the trained LSTM-AE. Design decisions:
+
+1. **Primary attribution: reconstruction-share.** The anomaly score is the masked mean of squared per-feature errors, so per-feature contributions sum exactly back to the score — faithful by construction, no surrogate model. Verified numerically in `verify_faithfulness()`; max deviation across flagged DTU trajectories is ~1e-5.
+
+2. **Cross-check: SHAP (gated).** `GradientExplainer` is run only on flagged trajectories (explanations are only consulted when an alarm fires). Used to compute an attribution agreement rate — fraction of flagged trajectories where recon-share and SHAP pick the same top operator group. DTU result: 3/3 = 100%, all `dynamics`.
+
+3. **Operator-group taxonomy.** The 7 model features are aggregated into 4 operator-facing groups: speed (sog), course (cog_sin/cos), heading (heading_sin/cos), dynamics (rot, acc). Sin/cos pairs are summed back into their physical quantity before reporting.
+
+4. **Spatial localisation from raw lat/lon.** Since lat/lon was removed from model inputs in CW 23, we carry raw lat/lon alongside the model input via `load_dtu_raw_latlon()`, padded with the same policy so timestep indices align. The peak-error timestep is mapped to its raw lat/lon for the operator payload.
+
+5. **Operator-trust proxy: actionability checklist.** A score-only output answers one operator question (is there an alert?); a structured explanation answers four (what / when / where / why). On the 3 flagged DTU trajectories: full explanation 1.00, score-only 0.25, ratio 4×.
+
+### Decision: Drop Temporal-Localisation Metric
+
+DTU's `outlierLabels` is per-trajectory only — no per-segment annotations of *when* within a trajectory the anomalous behaviour occurs. We cannot quantitatively evaluate peak-window placement on DTU. Dropped from the metrics list; added as a limitation under *Assumptions and Constraints*. The qualitative `when` output is still produced and shown in the visualisation notebook.
+
+### Decision: Rename `mahalanobis` → `gaussian_3sigma`
+
+The threshold method label was a misnomer. The implementation computes `μ + 3σ` of normal-set scores — a univariate Gaussian rule, not Mahalanobis distance. Renamed across `train.py`, `main.py`, the training notebook, and persisted artefacts (`meta.json`, `h7_results.json`). Numerical behaviour unchanged.
+
+### AI Interaction - CW 24
+
+**Task:** Implement H8 explanation pipeline and operator-trust proxy, audit paper consistency, create visualisation notebook.
+
+**Tools:** Claude Code
+
+**Prompt summary:** The AI was asked to audit the existing H8 code against the current H7 model, implement SHAP gating and the attribution-agreement metric, verify reconstruction-share faithfulness numerically, design an operator-trust proxy, and build a notebook with three operator-facing figures.
+
+**Output summary:** The AI rewrote the explanation pipeline to match the current 7-feature autoregressive model, added the faithfulness check, threaded raw lat/lon through the pipeline, implemented the actionability checklist as the operator-trust proxy, and built `notebooks/explanation.ipynb`.
+
+**Accepted / rejected / modified:** Accepted the faithfulness check, SHAP gating, agreement-rate metric, actionability checklist, and mahalanobis rename. Dropped the proposed temporal-localisation metric after confirming DTU has no segment-level labels.
+
+**Paper implication:** Methodology will document reconstruction-share as the primary explanation method, SHAP as a gated cross-check, the four-group operator taxonomy, and the actionability checklist as operator-trust proxy. Assumptions and Constraints will note the lack of per-segment DTU labels.
+
+---

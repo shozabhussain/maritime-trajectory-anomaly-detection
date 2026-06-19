@@ -70,8 +70,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--val_split", type=float, default=0.1, metavar="F")
     parser.add_argument(
         "--threshold_method",
-        default="mahalanobis",
-        choices=["mahalanobis", "percentile"],
+        default="gaussian_3sigma",
+        choices=["gaussian_3sigma", "percentile"],
     )
 
     return parser.parse_args()
@@ -180,6 +180,17 @@ def main() -> None:
         method=THRESHOLD_METHOD,
         device=device,
     )
+
+    # Persist hyperparams + threshold for downstream consumers (H8: explain_real.py).
+    meta_path = os.path.join(MODEL_DIR, "meta.json")
+    with open(meta_path, "w") as f:
+        json.dump(
+            {"threshold": float(threshold),
+             "threshold_method": THRESHOLD_METHOD,
+             "hp": HP},
+            f, indent=2,
+        )
+    print(f"Model meta saved -> {meta_path}")
 
     # Evaluate
     print("Loading DTU evaluation dataset")

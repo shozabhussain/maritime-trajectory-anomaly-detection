@@ -86,6 +86,33 @@ def get_preprocessed_dtu_dataset(
     return x_dtu, masks_dtu, y_true
 
 
+def load_dtu_raw_latlon(pkl_path: str) -> np.ndarray:
+    """Padded raw (unscaled) lat/lon for each DTU trajectory, shape (N, SEQ_LEN, 2).
+
+    Uses the same pad_or_truncate as the feature sequences so timestep indices
+    line up with the model input — peak_t from explain.py addresses the same
+    point in both arrays.
+    """
+    tracks = []
+    with open(pkl_path, "rb") as f:
+        while True:
+            try:
+                tracks.append(pickle.load(f))
+            except EOFError:
+                break
+
+    padded = []
+    for track in tracks:
+        latlon = np.stack(
+            [np.array(track["lat"], dtype=np.float32),
+             np.array(track["lon"], dtype=np.float32)],
+            axis=1,
+        )
+        arr, _ = pad_or_truncate(latlon)
+        padded.append(arr)
+    return np.stack(padded)
+
+
 # region Score computation
 
 

@@ -128,14 +128,14 @@ def train(
 
 # region threshold
 
-Threshold = Literal["mahalanobis", "percentile"]
+Threshold = Literal["gaussian_3sigma", "percentile"]
 
 
 def calibrate_threshold(
     model: LSTMAE,
     x_train: np.ndarray,
     masks_normal: np.ndarray,
-    method: Threshold = "mahalanobis",
+    method: Threshold = "gaussian_3sigma",
     percentile: float = 95.0,
     k_sigma: float = 3.0,
     device: str = "cpu",

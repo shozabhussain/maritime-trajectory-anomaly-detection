@@ -1,12 +1,12 @@
 {
-  "threshold": 0.9707738757133484,
-  "threshold_method": "mahalanobis",
+  "threshold": 17.219547271728516,
+  "threshold_method": "p95_train",
   "hp": {
-    "input_size": 5,
+    "input_size": 7,
     "hidden_size": 64,
-    "latent_size": 32,
-    "num_layers": 2,
+    "latent_size": 3,
+    "num_layers": 1,
     "seq_len": 150,
-    "dropout": 0.2
+    "dropout": 0.0
   }
 }
