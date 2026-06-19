@@ -1,4 +1,6 @@
 import pickle
+from typing import Literal
+
 import numpy as np
 from sklearn.preprocessing import StandardScaler
 import torch
@@ -15,7 +17,7 @@ from sklearn.metrics import (
 
 from model import LSTMAE
 from preprocessing import (
-    FEATURES,
+    FEATURE_SETS,
     pad_or_truncate,
 )
 
@@ -26,11 +28,11 @@ BASELINE_AUC = 0.79
 
 
 def get_preprocessed_dtu_dataset(
-    pkl_path: str, scaler: StandardScaler
+    pkl_path: str, scaler: StandardScaler, feature_set: str = "base7"
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    # The file stores N trajectories as N sequentially pickled dicts.
-    # A single pickle.load() only returns the first one; loop until EOFError.
+    features = FEATURE_SETS[feature_set]
     tracks = []
+
     with open(pkl_path, "rb") as f:
         while True:
             try:
@@ -65,9 +67,22 @@ def get_preprocessed_dtu_dataset(
 
         acc = np.diff(sog, prepend=sog[0])
 
-        seq = np.stack(
-            [sog, cog_sin, cog_cos, heading_sin, heading_cos, rot, acc], axis=1
-        )
+        lat = np.array(track["lat"], dtype=np.float32)
+        lon = np.array(track["lon"], dtype=np.float32)
+
+        channels = {
+            "sog": sog,
+            "cog_sin": cog_sin,
+            "cog_cos": cog_cos,
+            "heading_sin": heading_sin,
+            "heading_cos": heading_cos,
+            "rot": rot,
+            "acc": acc,
+            "lat": lat,
+            "lon": lon,
+        }
+
+        seq = np.stack([channels[f] for f in features], axis=1)
         seq = np.nan_to_num(seq, nan=0.0)
         trajectories.append(seq)
         labels.append(int(outlier_labels[i]))
@@ -80,7 +95,7 @@ def get_preprocessed_dtu_dataset(
 
     print(f"DTU dataset: {x_dtu_raw.shape}  |  anomalies: {y_true.sum()}/{len(y_true)}")
 
-    flat = x_dtu_raw.reshape(-1, len(FEATURES))
+    flat = x_dtu_raw.reshape(-1, len(features))
     x_dtu = scaler.transform(flat).reshape(x_dtu_raw.shape).astype(np.float32)
 
     return x_dtu, masks_dtu, y_true
@@ -148,21 +163,79 @@ def compute_feature_errors(
 
 # endregion
 
+# region Score aggregation
+
+Aggregation = Literal["mean", "max", "topk_mean", "p95"]
+
+
+def compute_timestep_errors(
+    model: LSTMAE,
+    x: np.ndarray,
+    masks: np.ndarray,
+    device: str = "cpu",
+) -> tuple[np.ndarray, np.ndarray]:
+    model.eval()
+    x_tensor = torch.tensor(x, dtype=torch.float32).to(device)
+    m_tensor = torch.tensor(masks, dtype=torch.bool).to(device)
+
+    with torch.no_grad():
+        grid = model.timestep_reconstruction_error(x_tensor, m_tensor).cpu().numpy()
+
+    return grid, masks.astype(bool)
+
+
+def aggregate_scores(
+    error_grid: np.ndarray,
+    masks: np.ndarray,
+    method: Aggregation = "mean",
+    topk_frac: float = 0.1,
+    percentile: float = 95.0,
+) -> np.ndarray:
+    n = error_grid.shape[0]
+    scores = np.zeros(n, dtype=np.float64)
+
+    for i in range(n):
+        valid = error_grid[i][masks[i]]
+        if valid.size == 0:
+            continue
+        if method == "mean":
+            scores[i] = valid.mean()
+        elif method == "max":
+            scores[i] = valid.max()
+        elif method == "topk_mean":
+            k = max(1, int(round(topk_frac * valid.size)))
+            scores[i] = np.sort(valid)[-k:].mean()
+        else:  # method == "p95"
+            scores[i] = float(np.percentile(valid, percentile))
+
+    return scores
+
+
+# endregion
+
 # region Evaluate
 
 
 def evaluate(
     scores: np.ndarray,
     y_true: np.ndarray,
-    threshold: float,
+    threshold: float | None = None,
+    use_best_f1: bool = False,
 ) -> dict:
+    if use_best_f1:
+        threshold, best_f1 = find_best_f1_threshold(scores=scores, y_true=y_true)
+
     y_pred = (scores > threshold).astype(int)
 
     roc_auc = roc_auc_score(y_true, scores)
     pr_auc = average_precision_score(y_true, scores)
 
     # Handle edge case: no positives predicted
-    f1 = f1_score(y_true, y_pred, zero_division=0)
+    if use_best_f1:
+        f1 = best_f1
+    else:
+        f1 = f1_score(y_true, y_pred, zero_division=0)
+
     pre = precision_score(y_true, y_pred, zero_division=0)
     rec = recall_score(y_true, y_pred, zero_division=0)
 

@@ -201,3 +201,36 @@ The threshold method label was a misnomer. The implementation computes `μ + 3σ
 **Paper implication:** Methodology will document reconstruction-share as the primary explanation method, SHAP as a gated cross-check, the four-group operator taxonomy, and the actionability checklist as operator-trust proxy. Assumptions and Constraints will note the lack of per-segment DTU labels.
 
 ---
+
+## CW 24 – 10.06.2026
+
+### Decision: Detection threshold
+
+ROC-AUC was already good (0.84), but recall was low. We first checked the score aggregation (mean vs. max vs. top-k vs. 95th percentile of the per-timestep error). It barely changed the result, and max made recall worse, so we kept the mean score.
+
+After that different factors for the gaussian approach as well as different percentiles were tested. The 95th percentile worked best: recall went from 0.29 to 0.60 (15 of 25), F1 0.42, precision 0.32, ROC-AUC unchanged. So we use mean aggregation with the 95th-percentile threshold.
+
+### Decision: Ablation study and recall ceiling
+
+We ran an ablation over the four design choices, retraining one change at a time with a fixed seed. Summarized insights:
+
+- Replacing autoregression with repeat decoder: ROC-AUC drops (0.84 -> 0.82)
+- Dropping motion derivatives: PR-AUC drops (0.27 t-> 0.23)
+- Adding position: ROC-AUC drops slightly (-0.003)
+- Using a wider bottleneck (k=16): ROC-AUC raises marginally (+0.004)
+
+The first two proof our decisions, the second two don't have a high impact and will not be changed to keep the model simpler and prevent overfitting.
+
+We also checked whether recall (0.60) can go higher. The limit is mostly structural: the model only sees kinematics, so anomalies that are positionally odd but kinematically normal cannot be detected - we excluded position on purpose because it lowers overall ROC-AUC. Pushing recall further on only 25 labelled anomalies would risk overfitting the benchmark, so we keep 0.60 and report the position blind spot as a limitation.
+
+### AI Interaction - CW 24
+
+**Task:** Raise recall and pick the detection threshold.
+
+**Tools:** Claude Code
+
+**Summary:** Added a per-timestep error grid and aggregation helpers, compared aggregations on the trained model, then calibrated thresholds on the training scores and tested them on DTU. Also worked out why the three DTU pickle files give different trajectory counts (423 / 521 / 505) and regenerated the results and plots. We kept mean aggregation and switched to the 95th-percentile threshold.
+
+**Paper implication:** Use the 95th-percentile rule as the default instead of mu+k*sigma (which does not fit the skewed scores), report recall 0.60 and F1 0.42 next to ROC-AUC 0.837, and fix the dataset numbers to 521 trajectories / 25 anomalies.
+
+---

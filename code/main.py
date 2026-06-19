@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import random
 from pathlib import Path
 
 import joblib
@@ -10,7 +11,7 @@ import torch
 from evaluate import full_evaluation, get_preprocessed_dtu_dataset
 from model import LSTMAE
 from preprocessing import (
-    FEATURES,
+    FEATURE_SETS,
     SEQ_LEN,
     run_preprocessing_pipeline,
 )
@@ -70,11 +71,30 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--val_split", type=float, default=0.1, metavar="F")
     parser.add_argument(
         "--threshold_method",
-        default="gaussian_3sigma",
+        default="percentile",
         choices=["gaussian_3sigma", "percentile"],
     )
 
+    # Ablation knobs
+    parser.add_argument(
+        "--feature_set",
+        default="base7",
+        choices=list(FEATURE_SETS.keys()),
+    )
+    parser.add_argument(
+        "--decoder_type",
+        default="autoregressive",
+        choices=["autoregressive", "repeat"],
+    )
+    parser.add_argument("--seed", type=int, default=42, metavar="N")
+
     return parser.parse_args()
+
+
+def _set_seed(seed: int) -> None:
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
 
 
 def _setup_dirs(*dirs: str) -> None:
@@ -121,17 +141,20 @@ else:
 
 DTU_DATA_PKL: str = args.dtu_pkl
 THRESHOLD_METHOD: str = args.threshold_method
+FEATURE_SET: str = args.feature_set
+SEED: int = args.seed
 MODEL_DIR = args.model_dir
 RESULTS_DIR = args.results_dir
 SCALER_PATH: str = os.path.join(MODEL_DIR, "scaler.pkl")
 
 HP = dict(
-    input_size=len(FEATURES),
+    input_size=len(FEATURE_SETS[FEATURE_SET]),
     hidden_size=args.hidden_size,
     latent_size=args.latent_size,
     seq_len=SEQ_LEN,
     num_layers=args.num_layers,
     dropout=args.dropout,
+    decoder_type=args.decoder_type,
 )
 
 TRAIN_KWARGS = dict(
@@ -151,12 +174,17 @@ TRAIN_KWARGS = dict(
 
 def main() -> None:
     _setup_dirs(MODEL_DIR, RESULTS_DIR)
+    _set_seed(SEED)
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    print(f"Device: {device}\n")
+    print(
+        f"Device: {device}  |  feature_set: {FEATURE_SET}  |  "
+        f"decoder: {args.decoder_type}  |  seed: {SEED}\n"
+    )
 
     print("Preprocessing AIS training data")
     x_train, masks_train, _, scaler = run_preprocessing_pipeline(
         AIS_CSV_PATHS,
+        feature_set=FEATURE_SET,
     )
     joblib.dump(scaler, SCALER_PATH)
     print(f"Training sequences: {x_train.shape}\n")
@@ -195,7 +223,7 @@ def main() -> None:
     # Evaluate
     print("Loading DTU evaluation dataset")
     x_dtu, masks_dtu, y_true = get_preprocessed_dtu_dataset(
-        pkl_path=DTU_DATA_PKL, scaler=scaler
+        pkl_path=DTU_DATA_PKL, scaler=scaler, feature_set=FEATURE_SET
     )
 
     print("Evaluation (H7: ROC-AUC > 0.79)")
@@ -205,7 +233,7 @@ def main() -> None:
         masks_dtu=masks_dtu,
         y_true=y_true,
         threshold=threshold,
-        feature_names=FEATURES,
+        feature_names=FEATURE_SETS[FEATURE_SET],
         device=device,
     )
     _save_results(results, os.path.join(RESULTS_DIR, "h7_results.json"))
