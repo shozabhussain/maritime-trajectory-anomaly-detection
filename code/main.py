@@ -72,7 +72,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--threshold_method",
         default="percentile",
-        choices=["mahalanobis", "percentile"],
+        choices=["gaussian_3sigma", "percentile"],
     )
 
     # Ablation knobs
