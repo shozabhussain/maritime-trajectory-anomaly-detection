@@ -235,7 +235,7 @@ We also checked whether recall (0.60) can go higher. The limit is mostly structu
 
 ---
 
-## CW 24 – 19.06.2026
+## CW 25 – 19.06.2026
 
 ### Decision: Comparative Model Exploration and Final Model Choice
 
