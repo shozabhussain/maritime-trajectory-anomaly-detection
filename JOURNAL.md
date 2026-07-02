@@ -267,3 +267,23 @@ Second, and more importantly, the LSTM-AE is required for the explainability obj
 **Accepted / rejected / modified:** We accepted the implementation of both alternative models for comparison. However, we rejected replacing the final LSTM-AE with either of the alternatives. The plain AE was rejected as the final model because it lacks explicit temporal modelling. Isolation Forest was rejected as the final model because its explanation pipeline would require more computationally costly SHAP-based tree explanations and would not align as directly with the reconstruction-based H8 explanation method.
 
 **Paper implication:** The paper will include the plain AE and Isolation Forest as comparison models. The results show that both alternatives can improve ROC-AUC, especially Isolation Forest. However, the final methodology will justify retaining the LSTM-AE because it achieves the best calibrated F1 among the tested models and directly supports time-aware, feature-level reconstruction explanations required for the second hypothesis.
+
+## CW 27 - 30.06.2026
+
+### Decision: Bootstrap
+
+To verify our results we added a bootstrap script to estimate the statistical evidence of our results. For this we use the same data as for the evaluation and 2000 bootstrap iterations on randomized variations of the dataset.
+
+### AI Interaction - CW 27
+
+**Task:** Build bootstrap script.
+
+**Tools:** Claude Code
+
+**Prompt summary:** The AI was asked to build a bootstrap script based on our evalutation dataset.
+
+**Output summary:** The AI provided the full script.
+
+**Accepted / rejected / modified:** We accepted the script.
+
+**Paper implication:** The paper will include the results of the bootstrap run to make our results more credible.
