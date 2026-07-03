@@ -148,10 +148,11 @@ def main():
         },
     }
 
-    # Faithfulness sanity check on a sample of picks
-    print("Faithfulness sanity check (first 3 picks)")
+    # Faithfulness verification across all flagged trajectories (paper §62 claim).
+    flagged_idx = np.where(scores > threshold)[0]
+    print(f"Faithfulness verification over all flagged trajectories ({len(flagged_idx)})")
     faith_checks = []
-    for idx in picks[:3]:
+    for idx in flagged_idx:
         chk = verify_faithfulness(
             x=x_dtu[idx], mask=masks_dtu[idx], model=model,
         )
@@ -197,7 +198,6 @@ def main():
 
     # Attribution-agreement rate across all flagged trajectories (paper H8 metric).
     if args.shap:
-        flagged_idx = np.where(scores > threshold)[0]
         print(f"\n{'=' * 78}\nAttribution agreement rate over all flagged trajectories ({len(flagged_idx)})")
         per_traj = []
         agree = 0
@@ -237,7 +237,6 @@ def main():
 
     # Operator-trust proxy: actionability checklist across flagged trajectories.
     # Condition A = score only.  Condition B = full structured explanation.
-    flagged_idx = np.where(scores > threshold)[0]
     print(f"\n{'=' * 78}\nActionability (operator-trust proxy) over flagged trajectories ({len(flagged_idx)})")
     per_traj_act = []
     a_total, b_total = 0.0, 0.0
